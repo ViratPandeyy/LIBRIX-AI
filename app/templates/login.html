@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Sign in · LIBRIX AI{% endblock %}
+{% block standalone %}
+<div class="login-page"><div class="login-card">
+  <a class="brand login-brand" href="#"><span class="brand-mark">L</span><span>LIBRIX<span class="brand-ai"> AI</span><small>SMART LIBRARY SYSTEM</small></span></a>
+  <p class="eyebrow">SECURE LIBRARY ACCESS</p><h1>Welcome back</h1><p class="muted">Sign in to continue to your LIBRIX workspace.</p>
+  {% if error %}<div class="alert">{{ error }}</div>{% endif %}
+  <form method="post" action="/login"><label>Username</label><input name="username" placeholder="Enter your username" required autofocus><label>Password</label><input type="password" name="password" placeholder="Enter your password" required><button class="btn btn-primary full" type="submit">Sign in <span>→</span></button></form>
+  <p class="login-foot">Student · Librarian · Administrator</p>
+</div></div>
+{% endblock %}

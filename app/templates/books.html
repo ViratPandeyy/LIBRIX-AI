@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Book catalogue · LIBRIX AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">COLLECTION</p><h1>Book catalogue</h1><p class="muted">Search titles and manage inventory by ISBN.</p></div><a class="btn btn-primary" href="/books/new">＋ Add a book</a></div>
+<form class="search-bar" method="get" action="/books"><span>⌕</span><input name="q" value="{{ q }}" placeholder="Search by title, author, ISBN or category..."><button class="btn btn-dark" type="submit">Search</button>{% if q %}<a class="clear-link" href="/books">Clear</a>{% endif %}</form>
+<div class="panel">
+ <div class="panel-head"><div><h2>All titles <span class="count-pill">{{ books|length }}</span></h2><p class="muted">One ISBN record tracks the total, available and issued quantities.</p></div><a class="text-link" href="/export.xlsx">↓ Export Excel</a></div>
+ {% if books %}<div class="table-wrap"><table><thead><tr><th>TITLE / AUTHOR</th><th>ISBN</th><th>CATEGORY</th><th>TOTAL</th><th>AVAILABLE</th><th></th></tr></thead><tbody>
+ {% for b in books %}<tr><td><a class="book-link" href="/books/{{ b.id }}">{{ b.title }}</a><small>{{ b.author }}</small></td><td class="mono">{{ b.isbn or '—' }}</td><td>{{ b.category or '—' }}</td><td>{{ b.copies|length }}</td><td>{{ b.copies|selectattr('status','equalto','Available')|list|length }}</td><td><a class="row-action" href="/books/{{ b.id }}">Open →</a></td></tr>{% endfor %}
+ </tbody></table></div>{% else %}<div class="empty-state"><div class="empty-icon">⌕</div><h3>No books found</h3><p>{% if q %}Try another search term.{% else %}Add the first title to start your catalogue.{% endif %}</p><a class="btn btn-primary" href="/books/new">＋ Add a book</a></div>{% endif %}
+</div>
+{% endblock %}

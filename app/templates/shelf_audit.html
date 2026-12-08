@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Smart shelf audit · LIBRIX AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">LIBRARY INTELLIGENCE / PHASE 5</p><h1>Smart shelf audit</h1><p class="muted">Scan the ISBNs physically present on one shelf. LIBRIX compares the scanned quantities with the shelf catalogue and flags possible misplaced or missing titles.</p></div><a class="btn btn-light" href="/shelves">Manage shelves</a></div>
+{% if not shelves %}
+<div class="panel audit-empty"><h2>No shelves have been created yet</h2><p class="muted">Create shelf codes first, then assign book copies to those shelves from each book's details page. The audit needs those expected locations to detect discrepancies.</p><a class="btn btn-primary" href="/shelves">Create your first shelf</a></div>
+{% else %}
+<div class="panel audit-setup">
+  <div class="field"><label for="audit-shelf">Choose the shelf you're physically checking</label><select id="audit-shelf"><option value="">Select a shelf</option>{% for shelf in shelves %}<option value="{{ shelf.id }}">{{ shelf.code }}{% if shelf.area %} · {{ shelf.area }}{% endif %}</option>{% endfor %}</select></div>
+  <div class="scanner-toolbar"><button id="audit-start" type="button" class="btn btn-primary" onclick="beginShelfAudit()">Start shelf scan</button><button type="button" class="btn btn-dark" onclick="finishShelfScan()">Stop camera</button><span class="muted scanner-note">Scan each physical copy once. Pause briefly between identical ISBNs.</span></div>
+  <div id="librix-scanner" class="scanner-box" hidden><div class="scanner-topline"><b>Scan ISBN barcodes on this shelf</b><div class="scanner-controls"><button id="librix-torch" type="button" class="btn btn-small btn-light" onclick="toggleLibrixTorch()" hidden>Turn light on</button><button type="button" class="btn btn-small btn-light" onclick="stopLibrixScanner()">Close scanner</button></div></div><div id="librix-reader"></div><p id="librix-scan-status" class="hint" role="status" aria-live="polite">Starting camera…</p></div>
+</div>
+<div class="audit-grid">
+  <div class="panel"><div class="panel-head"><div><h2>Scanned books <span id="audit-total" class="count-pill">0 copies</span></h2><p class="muted">Each accepted barcode adds one copy to the count.</p></div><div class="audit-actions"><button class="btn btn-small btn-light" type="button" onclick="undoAuditScan()">Undo last</button><button class="btn btn-small btn-light" type="button" onclick="clearAuditScans()">Clear</button></div></div>
+    <div id="audit-scan-list" class="audit-scan-list"><div class="audit-empty-inline">No barcodes scanned yet.</div></div>
+    <button id="audit-compare" type="button" class="btn btn-primary full audit-compare" onclick="compareShelfAudit()" disabled>Compare with shelf records</button>
+  </div>
+  <div class="panel audit-guide"><h2>How the audit works</h2><ol><li>Choose the shelf code above.</li><li>Scan every book's printed ISBN barcode, including duplicate copies.</li><li>Compare the scanned counts with LIBRIX's expected shelf quantities.</li><li>Review possible misplaced, extra or missing copies.</li></ol><p class="audit-safe-note">This is a review-only audit. It does not automatically change inventory or shelf assignments.</p></div>
+</div>
+<div id="audit-results" class="panel audit-results" hidden><div class="panel-head"><div><h2>Audit results</h2><p id="audit-summary" class="muted"></p></div><span id="audit-status-pill" class="step-tag">REVIEW</span></div><div id="audit-result-table" class="table-wrap"></div><div id="audit-unknown"></div><p id="audit-note" class="hint space-top"></p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if shelves %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/static/scanner.js"></script>
+<script>
+let auditISBNs = [];
+function renderAuditScans() {
+  const list = document.getElementById('audit-scan-list');
+  const total = document.getElementById('audit-total');
+  const compare = document.getElementById('audit-compare');
+  if (!list) return;
+  total.textContent = `${auditISBNs.length} ${auditISBNs.length === 1 ? 'copy' : 'copies'}`;
+  compare.disabled = auditISBNs.length === 0 || !document.getElementById('audit-shelf').value;
+  if (!auditISBNs.length) {
+    list.innerHTML = '<div class="audit-empty-inline">No barcodes scanned yet.</div>';
+    return;
+  }
+  const counts = new Map();
+  auditISBNs.forEach(isbn => counts.set(isbn, (counts.get(isbn) || 0) + 1));
+  list.replaceChildren();
+  [...counts.entries()].forEach(([isbn, count]) => {
+    const row = document.createElement('div'); row.className = 'audit-scan-row';
+    const code = document.createElement('span'); code.className = 'mono'; code.textContent = isbn;
+    const qty = document.createElement('b'); qty.textContent = `× ${count}`;
+    row.append(code, qty); list.append(row);
+  });
+}
+function handleAuditISBN(isbn) {
+  auditISBNs.push(isbn);
+  renderAuditScans();
+}
+function beginShelfAudit() {
+  const shelf = document.getElementById('audit-shelf');
+  if (!shelf.value) { alert('Choose a shelf before starting the scan.'); return; }
+  document.getElementById('audit-results').hidden = true;
+  startLibrixScanner(null, handleAuditISBN);
+}
+function finishShelfScan() { stopLibrixScanner(); }
+function undoAuditScan() { auditISBNs.pop(); renderAuditScans(); }
+function clearAuditScans() { auditISBNs = []; renderAuditScans(); document.getElementById('audit-results').hidden = true; }
+function addCell(row, value, tag = 'td') { const cell = document.createElement(tag); cell.textContent = value; row.append(cell); return cell; }
+async function compareShelfAudit() {
+  const shelfId = document.getElementById('audit-shelf').value;
+  if (!shelfId || !auditISBNs.length) return;
+  await stopLibrixScanner();
+  const button = document.getElementById('audit-compare');
+  button.disabled = true; button.textContent = 'Comparing…';
+  try {
+    const response = await fetch('/shelf-audit/compare', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shelf_id: Number(shelfId), isbns: auditISBNs })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Could not compare this shelf.');
+    showAuditResults(data);
+  } catch (error) {
+    alert(error.message || 'Audit comparison failed.');
+  } finally {
+    button.disabled = auditISBNs.length === 0; button.textContent = 'Compare with shelf records';
+  }
+}
+function showAuditResults(data) {
+  const panel = document.getElementById('audit-results');
+  const summary = document.getElementById('audit-summary');
+  const tableWrap = document.getElementById('audit-result-table');
+  const unknownWrap = document.getElementById('audit-unknown');
+  summary.textContent = `${data.shelf}: ${data.scanned_units} scanned · ${data.expected_units} expected · ${data.matched_titles} title(s) matched · ${data.issue_count} item(s) need review`;
+  const table = document.createElement('table');
+  const head = document.createElement('thead'); const hr = document.createElement('tr');
+  ['Book', 'ISBN', 'Expected', 'Scanned', 'Finding', 'Details'].forEach(label => addCell(hr, label, 'th'));
+  head.append(hr); table.append(head);
+  const body = document.createElement('tbody');
+  data.results.forEach(item => {
+    const row = document.createElement('tr');
+    addCell(row, item.title); addCell(row, item.isbn || '—'); addCell(row, String(item.expected)); addCell(row, String(item.scanned));
+    const status = addCell(row, item.status); status.className = item.status === 'Matched' ? 'audit-good' : 'audit-issue';
+    addCell(row, item.detail); body.append(row);
+  });
+  if (!data.results.length) { const row = document.createElement('tr'); addCell(row, 'No catalogue records matched the scanned ISBNs or expected shelf stock.', 'td').colSpan = 6; body.append(row); }
+  table.append(body); tableWrap.replaceChildren(table);
+  unknownWrap.replaceChildren();
+  if (data.unknown.length) {
+    const heading = document.createElement('h3'); heading.textContent = 'ISBNs not found in catalogue'; unknownWrap.append(heading);
+    data.unknown.forEach(item => { const p = document.createElement('p'); p.className = 'audit-unknown-row'; p.textContent = `${item.isbn} · scanned ${item.count} time(s)`; unknownWrap.append(p); });
+  }
+  document.getElementById('audit-note').textContent = data.note;
+  document.getElementById('audit-status-pill').textContent = data.issue_count ? 'REVIEW NEEDED' : 'MATCHED';
+  panel.hidden = false; panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.getElementById('audit-shelf').addEventListener('change', renderAuditScans);
+renderAuditScans();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}User management · LIBRIX AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ADMIN / ACCESS CONTROL</p><h1>User management</h1><p class="muted">Create accounts and assign the correct portal role.</p></div><a class="btn btn-light" href="/admin">← Overview</a></div>
+{% if error %}<div class="alert">{{ error }}</div>{% endif %}
+{% if request.query_params.get('created') %}<div class="success-alert">Account created successfully.</div>{% endif %}
+<div class="user-layout">
+<div class="panel form-panel"><div class="panel-head"><div><h2>Create an account</h2><p class="muted">Use a temporary password and share it securely.</p></div></div>
+<form method="post" action="/admin/users">
+<div class="field"><label>Full name *</label><input name="full_name" required placeholder="Student or staff name"></div>
+<div class="field"><label>Username *</label><input name="username" required placeholder="e.g. student102"></div>
+<div class="field"><label>Email (optional)</label><input name="email" type="email" placeholder="name@school.edu"></div>
+<div class="field"><label>Temporary password * (minimum 8 characters)</label><input name="password" type="password" minlength="8" required placeholder="Create a temporary password"></div>
+<div class="field"><label>Portal role *</label><select name="role" required><option value="student">Student</option><option value="librarian">Librarian</option><option value="admin">Administrator</option></select></div>
+<button class="btn btn-primary full">Create account <span>→</span></button>
+</form></div>
+<div class="panel"><div class="panel-head"><div><h2>Registered users <span class="count-pill">{{ users|length }}</span></h2><p class="muted">Account access status</p></div></div>
+<div class="table-wrap"><table><thead><tr><th>USER</th><th>ROLE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>
+{% for u in users %}<tr><td><b>{{ u.full_name }}</b><small>@{{ u.username }}{% if u.email %} · {{ u.email }}{% endif %}</small></td><td><span class="role-tag">{{ u.role|upper }}</span></td><td><span class="status {% if u.is_active %}status-available{% else %}status-missing{% endif %}">{{ 'Active' if u.is_active else 'Inactive' }}</span></td><td>{% if u.id != user.id %}<form method="post" action="/admin/users/{{ u.id }}/toggle"><button class="row-action action-button">{{ 'Deactivate' if u.is_active else 'Activate' }}</button></form>{% else %}<small>Current account</small>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></div></div>
+{% endblock %}

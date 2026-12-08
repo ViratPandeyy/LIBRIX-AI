@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Admin overview · LIBRIX AI{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>System overview <span class="wave">✦</span></h1><p class="muted">Manage access and monitor the library platform.</p></div><a class="btn btn-primary" href="/admin/users">＋ Manage users</a></div>
+<div class="stats-grid">
+<div class="stat-card"><div class="stat-top"><span class="stat-icon indigo">♙</span><span class="stat-label">TOTAL ACCOUNTS</span></div><div class="stat-number">{{ users_count }}</div><div class="stat-caption">Registered system users</div></div>
+<div class="stat-card"><div class="stat-top"><span class="stat-icon blue">▣</span><span class="stat-label">STUDENTS</span></div><div class="stat-number">{{ students }}</div><div class="stat-caption">Student portal accounts</div></div>
+<div class="stat-card"><div class="stat-top"><span class="stat-icon green">▤</span><span class="stat-label">LIBRARIANS</span></div><div class="stat-number">{{ librarians }}</div><div class="stat-caption">Library staff accounts</div></div>
+<div class="stat-card"><div class="stat-top"><span class="stat-icon amber">▦</span><span class="stat-label">TOTAL COPIES</span></div><div class="stat-number">{{ copies_count }}</div><div class="stat-caption">{{ books_count }} distinct book titles</div></div>
+</div>
+<div class="dashboard-grid">
+<div class="panel"><div class="panel-head"><div><h2>Role-based access</h2><p class="muted">Three workspaces with separate permissions.</p></div></div>
+<div class="role-card"><span class="role-icon admin-icon">⚙</span><div><b>Administrator</b><small>Manage users, roles and overall platform access.</small></div><span class="role-tag">ADMIN</span></div>
+<div class="role-card"><span class="role-icon lib-icon">▤</span><div><b>Librarian</b><small>Maintain the catalogue, ISBN records and library quantities.</small></div><span class="role-tag">STAFF</span></div>
+<div class="role-card"><span class="role-icon stu-icon">♙</span><div><b>Student</b><small>Search the catalogue and check copy availability.</small></div><span class="role-tag">STUDENT</span></div>
+</div>
+<div class="panel quick-panel"><div class="panel-head"><div><h2>Admin actions</h2><p class="muted">Manage your LIBRIX environment</p></div></div>
+<a class="quick-action" href="/admin/users"><span class="quick-icon">♙</span><span><b>Create accounts</b><small>Add students and librarians</small></span><span class="arrow">→</span></a>
+<a class="quick-action" href="/librarian"><span class="quick-icon">▤</span><span><b>Library operations</b><small>Open the librarian workspace</small></span><span class="arrow">→</span></a>
+<a class="quick-action" href="/export.xlsx"><span class="quick-icon">↓</span><span><b>Export inventory</b><small>Download the book catalogue</small></span><span class="arrow">→</span></a>
+</div></div>
+{% endblock %}

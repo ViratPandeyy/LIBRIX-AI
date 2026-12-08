@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: librix-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: LIBRIX_ENV
+        value: production
+      - key: LIBRIX_DATABASE_URL
+        sync: false
+      - key: LIBRIX_SECRET_KEY
+        generateValue: true
+      - key: LIBRIX_ADMIN_USERNAME
+        value: admin
+      - key: LIBRIX_ADMIN_PASSWORD
+        sync: false
