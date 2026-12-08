@@ -1,112 +1,112 @@
 #!/usr/bin/env python3
-"""One-time, non-destructive migration from the local LIBRIX SQLite DB.
-
-Run locally after setting LIBRIX_DATABASE_URL to the empty Neon database URL:
-  python scripts/migrate_sqlite_to_postgres.py --source ./librix.db
-
-The script refuses to copy into a target database that already contains rows.
-It preserves primary keys so book, user, loan and reservation relationships stay
-intact. It never prints credentials or record contents.
+"""One-time conversion of the legacy copy-based SQLite database to ISBN quantities.
+Run only after backing up SQLite and setting LIBRIX_DATABASE_URL to an EMPTY Neon DB.
+The source is read-only; target writes are transactional and row/quantity counts verified.
 """
-from __future__ import annotations
-
-import argparse
-import os
-import sqlite3
-import sys
+import argparse, os, sqlite3, sys
+from datetime import datetime
 from pathlib import Path
-
+from collections import defaultdict
+from sqlalchemy import create_engine, select, func, text, inspect
 from dotenv import load_dotenv
-from sqlalchemy import MetaData, Table, create_engine, select, text, func
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT));load_dotenv(ROOT/'.env')
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-load_dotenv(ROOT / ".env")
+def parse_datetime(value):
+    if value is None or isinstance(value, datetime): return value
+    return datetime.fromisoformat(str(value).replace('Z', '+00:00'))
 
-from app.database import DATABASE_URL, Base  # noqa: E402
-from app import models  # noqa: F401,E402 - register model metadata
+def parse_datetime_fields(row, fields):
+    return {**row, **{field: parse_datetime(row.get(field)) for field in fields}}
+from app.database import DATABASE_URL, Base
+from app import models
 
-TABLE_ORDER = ["shelves", "books", "users", "book_copies", "loans", "reservations"]
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Safely copy LIBRIX SQLite records to PostgreSQL.")
-    parser.add_argument("--source", default=str(ROOT / "librix.db"), help="Path to the source librix.db")
-    args = parser.parse_args()
-    source_path = Path(args.source).expanduser().resolve()
-
-    if not source_path.is_file():
-        parser.error(f"Source database not found: {source_path}")
-    if DATABASE_URL.startswith("sqlite"):
-        parser.error("LIBRIX_DATABASE_URL must point to your Neon PostgreSQL database, not SQLite.")
-
-    # Check the SQLite source before connecting to or modifying the destination.
-    with sqlite3.connect(source_path) as raw:
-        integrity = raw.execute("PRAGMA integrity_check").fetchone()[0]
-        if integrity != "ok":
-            raise RuntimeError(f"Source SQLite database failed integrity_check: {integrity}")
-        source_tables = {r[0] for r in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        missing = set(TABLE_ORDER) - source_tables
-        if missing:
-            raise RuntimeError(f"Source database is missing expected tables: {', '.join(sorted(missing))}")
-        source_counts = {name: raw.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
-                         for name in TABLE_ORDER}
-
-    source_engine = create_engine(f"sqlite:///{source_path}", future=True)
-    target_engine = create_engine(DATABASE_URL, pool_pre_ping=True, future=True)
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--source',required=True);args=parser.parse_args()
+    source=Path(args.source).expanduser().resolve()
+    if not source.is_file():parser.error('Source SQLite database does not exist.')
+    if DATABASE_URL.startswith('sqlite'):parser.error('LIBRIX_DATABASE_URL must point to Neon PostgreSQL.')
+    raw=sqlite3.connect(f'file:{source}?mode=ro',uri=True);raw.row_factory=sqlite3.Row
+    integrity=raw.execute('PRAGMA integrity_check').fetchone()[0]
+    if integrity!='ok':raise RuntimeError(f'Source integrity check failed: {integrity}')
+    fk_issues=raw.execute('PRAGMA foreign_key_check').fetchall()
+    if fk_issues:raise RuntimeError(f'Source has {len(fk_issues)} foreign-key violation(s); migration stopped.')
+    required={'books','book_copies','users','loans','reservations','shelves'}
+    present={r['name'] for r in raw.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    if required-present:raise RuntimeError('Legacy source is missing: '+', '.join(sorted(required-present)))
+    books=[dict(r) for r in raw.execute('SELECT * FROM books')]
+    copies=[dict(r) for r in raw.execute('SELECT * FROM book_copies')]
+    users=[dict(r) for r in raw.execute('SELECT * FROM users')]
+    loans=[dict(r) for r in raw.execute('SELECT * FROM loans')]
+    shelves=[dict(r) for r in raw.execute('SELECT * FROM shelves')]
+    reservations=[dict(r) for r in raw.execute('SELECT * FROM reservations')]
+    raw.close()
+    copy_by_id={c['id']:c for c in copies}; total=defaultdict(int);available=defaultdict(int);locations=defaultdict(int)
+    for c in copies:
+        total[c['book_id']]+=1
+        if c['status']=='Available':
+            available[c['book_id']]+=1
+            if c.get('shelf_id') is not None:locations[(c['book_id'],c['shelf_id'])]+=1
+    # Check active loan rows correspond to issued legacy copies.
+    active_by_book=defaultdict(int)
+    for loan in loans:
+        if loan['status']=='Active':
+            cp=copy_by_id.get(loan['copy_id'])
+            if not cp:raise RuntimeError(f"Loan {loan['id']} references missing legacy copy.")
+            active_by_book[cp['book_id']]+=1
+    for b in books:
+        if active_by_book[b['id']]>total[b['id']]-available[b['id']]:
+            raise RuntimeError(f"Inconsistent inventory for book id {b['id']}: active loans exceed non-available units.")
+    target=create_engine(DATABASE_URL,pool_pre_ping=True,future=True)
     try:
-        Base.metadata.create_all(bind=target_engine)
-        source_meta = MetaData()
-        source_meta.reflect(bind=source_engine, only=TABLE_ORDER)
-
-        with target_engine.begin() as target:
-            existing_counts = {
-                name: target.execute(select(func.count()).select_from(Base.metadata.tables[name])).scalar_one()
-                for name in TABLE_ORDER
-            }
-            populated = {name: count for name, count in existing_counts.items() if count}
-            if populated:
-                raise RuntimeError(
-                    "Target database is not empty; migration stopped without changing it. "
-                    "Existing row counts: " + ", ".join(f"{k}={v}" for k, v in populated.items())
-                )
-
-            for name in TABLE_ORDER:
-                src_table = Table(name, source_meta, autoload_with=source_engine)
-                dst_table = Base.metadata.tables[name]
-                with source_engine.connect() as source:
-                    rows = [dict(row) for row in source.execute(select(src_table)).mappings().all()]
-                if rows:
-                    target.execute(dst_table.insert(), rows)
-                print(f"Copied {name}: {len(rows)} rows")
-
-            # Explicit IDs are retained during migration; advance PostgreSQL's
-            # SERIAL sequences so newly-created rows do not collide with them.
-            if target_engine.dialect.name == "postgresql":
-                for name in TABLE_ORDER:
-                    target.execute(text(
-                        f"SELECT setval(pg_get_serial_sequence('{name}', 'id'), "
-                        f"COALESCE((SELECT MAX(id) FROM {name}), 1), "
-                        f"(SELECT MAX(id) IS NOT NULL FROM {name}))"
-                    ))
-
-        # Verify every migrated table after the committed transaction.
-        with target_engine.connect() as target:
-            target_counts = {
-                name: target.execute(select(func.count()).select_from(Base.metadata.tables[name])).scalar_one()
-                for name in TABLE_ORDER
-            }
-        if target_counts != source_counts:
-            raise RuntimeError(f"Post-migration counts differ. Source={source_counts}; target={target_counts}")
-
-        print("\nMigration completed and row counts match.")
-        print("Source integrity: ok")
-        print("Target database: connected")
-        return 0
-    finally:
-        source_engine.dispose()
-        target_engine.dispose()
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+        existing_tables=set(inspect(target).get_table_names())
+        app_tables=set(Base.metadata.tables.keys())
+        overlap=existing_tables & app_tables
+        if overlap:
+            raise RuntimeError('Neon already contains LIBRIX tables ('+', '.join(sorted(overlap))+'). Use a new empty Neon database/branch; migration stopped before changing it.')
+        Base.metadata.create_all(target)
+        with target.begin() as conn:
+            counts={name:conn.execute(select(func.count()).select_from(Base.metadata.tables[name])).scalar_one() for name in Base.metadata.tables}
+            populated={k:v for k,v in counts.items() if v}
+            if populated:raise RuntimeError('Neon target is not empty; migration stopped. Existing rows: '+str(populated))
+            # Insert parent records first, preserving IDs and password hashes.
+            shelves=[parse_datetime_fields(r,['created_at']) for r in shelves]
+            users=[parse_datetime_fields(r,['created_at']) for r in users]
+            reservations=[parse_datetime_fields(r,['created_at','fulfilled_at']) for r in reservations]
+            if shelves:conn.execute(Base.metadata.tables['shelves'].insert(),shelves)
+            converted=[]
+            for b in books:
+                row={k:b.get(k) for k in ['id','title','author','isbn','publisher','category','publication_year','language','description','created_at']}
+                row['created_at']=parse_datetime(b.get('created_at'))
+                row['total_quantity']=total[b['id']];row['available_quantity']=available[b['id']];converted.append(row)
+            if converted:conn.execute(Base.metadata.tables['books'].insert(),converted)
+            if users:conn.execute(Base.metadata.tables['users'].insert(),users)
+            loc_rows=[{'book_id':bid,'shelf_id':sid,'quantity':qty} for (bid,sid),qty in locations.items() if qty]
+            if loc_rows:conn.execute(Base.metadata.tables['book_locations'].insert(),loc_rows)
+            new_loans=[]
+            for l in loans:
+                cp=copy_by_id.get(l['copy_id'])
+                if not cp:raise RuntimeError(f"Loan {l['id']} references missing copy {l['copy_id']}.")
+                new_loans.append({'id':l['id'],'book_id':cp['book_id'],'student_id':l['student_id'],'issued_by_id':l['issued_by_id'],
+                    'issued_at':parse_datetime(l['issued_at']),'due_at':parse_datetime(l['due_at']),'returned_at':parse_datetime(l['returned_at']),'returned_by_id':l['returned_by_id'],
+                    'status':l['status'],'issued_from_shelf_id':cp.get('shelf_id')})
+            if new_loans:conn.execute(Base.metadata.tables['loans'].insert(),new_loans)
+            if reservations:conn.execute(Base.metadata.tables['reservations'].insert(),reservations)
+            if target.dialect.name == 'postgresql':
+                for name in Base.metadata.tables:
+                    conn.execute(text(f"SELECT setval(pg_get_serial_sequence('{name}', 'id'), COALESCE((SELECT MAX(id) FROM {name}), 1), (SELECT MAX(id) IS NOT NULL FROM {name}))"))
+        with target.connect() as conn:
+            target_books=conn.execute(select(func.count()).select_from(Base.metadata.tables['books'])).scalar_one()
+            target_users=conn.execute(select(func.count()).select_from(Base.metadata.tables['users'])).scalar_one()
+            target_loans=conn.execute(select(func.count()).select_from(Base.metadata.tables['loans'])).scalar_one()
+            target_res=conn.execute(select(func.count()).select_from(Base.metadata.tables['reservations'])).scalar_one()
+            target_total=conn.execute(select(func.coalesce(func.sum(Base.metadata.tables['books'].c.total_quantity),0))).scalar_one()
+            target_avail=conn.execute(select(func.coalesce(func.sum(Base.metadata.tables['books'].c.available_quantity),0))).scalar_one()
+        expected=(len(books),len(users),len(loans),len(reservations),sum(total.values()),sum(available.values()))
+        actual=(target_books,target_users,target_loans,target_res,target_total,target_avail)
+        if expected!=actual:raise RuntimeError(f'Post-migration verification mismatch. expected={expected}; actual={actual}')
+        print('Migration successful. Source SQLite integrity: ok.')
+        print(f'Books: {target_books}; users: {target_users}; loans: {target_loans}; reservations: {target_res}.')
+        print(f'Total quantity: {target_total}; available quantity: {target_avail}; issued loans: {sum(active_by_book.values())}.')
+        print('ISBN quantity model verified. Source database was not modified.')
+    finally:target.dispose()
+if __name__=='__main__':main()

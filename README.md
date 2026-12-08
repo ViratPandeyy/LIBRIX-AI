@@ -1,4 +1,4 @@
-# LIBRIX AI — Phase 5 deployment source
+# LIBRIX AI — Phase 5 deployment source — ISBN quantity model
 
 This is the code-only deployment preparation for LIBRIX AI Phase 5. It is intended for a private GitHub repository and deployment to Render with Neon PostgreSQL.
 

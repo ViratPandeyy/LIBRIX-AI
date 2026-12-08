@@ -26,12 +26,18 @@ It should print `ok`.
 3. Copy its PostgreSQL connection string. Keep it private; it contains a password.
 4. The connection string can begin with `postgresql://` or `postgres://`; this project normalizes it for psycopg 3.
 
-## 3. Migrate the existing SQLite data BEFORE deploying the app
+## 3. Confirm the ISBN quantity model
 
-On your Mac, extract this project into a new folder. Do not move or overwrite your working Phase 5 folder.
+This deployment version uses one catalogue row per ISBN. `books.total_quantity` and `books.available_quantity` store stock totals; each issue/return is a loan row linked to a book and student. Shelf assignments store available quantities per ISBN and shelf. No `book_copies`, accession numbers, or individual copy QR codes are created.
+
+The migration script converts the older Phase 5 `book_copies` table into book quantities and converts each old loan from `copy_id` to `book_id`, preserving loan history and user IDs. It aggregates available copies by shelf where shelf assignments existed.
+
+## 4. Migrate the existing SQLite data BEFORE deploying the app
+
+On your Mac, extract `LIBRIX_AI_OptionA_Aligned.zip` into `~/Downloads/LIBRIX_AI_OptionA_Aligned`. Do not move or overwrite your working Phase 5 folder.
 
 ```bash
-cd /path/to/LIBRIX_AI_Phase5_Deploy
+cd ~/Downloads/LIBRIX_AI_OptionA_Aligned
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -49,18 +55,18 @@ Run the migration using the latest local database file:
 python scripts/migrate_sqlite_to_postgres.py --source '/absolute/path/to/librix.db'
 ```
 
-The script checks the SQLite integrity, refuses to write into a target that already has records, preserves IDs and relationships, and compares row counts after migration. If it reports that the target is not empty, STOP; do not add `--replace` or manually delete records. Investigate first.
+The script opens SQLite read-only, checks integrity and foreign-key relationships, refuses to write into a target that already has records, converts old physical-copy rows into total/available quantities, preserves IDs and loan relationships, and verifies book/user/loan/reservation counts and quantity totals. If it reports that the target is not empty, STOP; do not add `--replace` or manually delete records. Investigate first.
 
 Run the migration only once. Save the successful output with your backup notes.
 
-## 4. Push application code to a private GitHub repository
+## 5. Push application code to a private GitHub repository
 
 1. Create a **private** repository on GitHub.
 2. Upload the contents of this code-only project folder.
 3. Do not upload `librix.db`, `.env`, passwords, connection strings, `.venv`, or database backups. `.gitignore` excludes these by default.
 4. Confirm the repository is private before pushing.
 
-## 5. Create the Render web service
+## 6. Create the Render web service
 
 1. In Render, choose **New → Blueprint** and connect the private GitHub repository containing `render.yaml`.
 2. Review the service. The blueprint selects the free web service plan.
@@ -71,7 +77,7 @@ Run the migration only once. Save the successful output with your backup notes.
 
 Your website will receive a free `*.onrender.com` address. The exact name is selected/confirmed in Render and may not be `librix-ai` if that name is already taken.
 
-## 6. Test before relying on the cloud copy
+## 7. Test before relying on the cloud copy
 
 - Open `/health` and confirm it returns `{"status":"ok", ...}`.
 - Sign in using the existing admin, librarian and student accounts.
@@ -84,10 +90,15 @@ Your website will receive a free `*.onrender.com` address. The exact name is sel
 
 Only after all checks pass should you begin using the cloud version as the primary system. Keep the local database backup.
 
-## 7. Future design changes
+## 8. Future design changes
 
 The main colour and font choices begin in `app/static/style.css` under `:root` theme tokens (`--primary`, `--navy`, `--bg`, `--font-body`, `--font-heading`). Visual changes can be committed to GitHub and redeployed without changing the database. Avoid changing model/schema files unless a database migration is planned.
 
 ## Local development remains unchanged
 
 If `LIBRIX_DATABASE_URL` is not set, the app continues to use the local `librix.db` SQLite file. Set `LIBRIX_ENV=development` locally. Do not copy the production Neon URL into a shared `.env` file.
+
+
+## Inventory model
+
+LIBRIX uses one catalogue record per ISBN with `total_quantity` and `available_quantity`. Each loan is linked to a book title and student; the app does not create individual physical-copy IDs, accession numbers, or QR labels. Shelf stock is aggregated by ISBN and shelf.

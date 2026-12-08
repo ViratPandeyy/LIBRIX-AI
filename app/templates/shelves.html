@@ -1,14 +1,3 @@
-{% extends "base.html" %}
-{% block title %}Shelves · LIBRIX AI{% endblock %}
-{% block content %}
-<div class="page-heading"><div><p class="eyebrow">LIBRARY LAYOUT</p><h1>Shelves & locations</h1><p class="muted">Create consistent location codes before cataloguing the collection.</p></div></div>
-<div class="shelf-layout">
- <div class="panel form-panel"><div class="panel-head"><div><h2>Add a shelf</h2><p class="muted">Example codes: A-01, A-02, REF-01.</p></div></div>
- {% if request.query_params.get('error') %}<div class="alert">That shelf code already exists.</div>{% endif %}
- <form method="post" action="/shelves"><div class="field"><label>Shelf code <em>*</em></label><input name="code" required placeholder="e.g. A-01"></div><div class="field"><label>Area / section</label><input name="area" placeholder="e.g. Ground floor · Fiction"></div><div class="field"><label>Description</label><input name="description" placeholder="Optional details"></div><button class="btn btn-primary full">Create shelf</button></form>
- </div>
- <div class="panel"><div class="panel-head"><div><h2>Registered locations <span class="count-pill">{{ shelves|length }}</span></h2><p class="muted">Current shelf directory</p></div></div>
- {% if shelves %}<div class="shelf-list">{% for s in shelves %}<div class="shelf-row"><div class="shelf-symbol">▦</div><div class="shelf-info"><b>{{ s.code }}</b><small>{{ s.area or 'Area not specified' }}{% if s.description %} · {{ s.description }}{% endif %}</small></div><div class="shelf-count">{{ s.copies|length }} copies</div></div>{% endfor %}</div>{% else %}<div class="empty-state compact"><div class="empty-icon">▦</div><h3>No shelves yet</h3><p>Create your first location code.</p></div>{% endif %}
- </div>
-</div>
-{% endblock %}
+{% extends "base.html" %}{% block title %}Shelves · LIBRIX AI{% endblock %}{% block content %}
+<div class="page-heading"><div><p class="eyebrow">LIBRARY LAYOUT</p><h1>Shelves & locations</h1><p class="muted">Shelf assignments store quantities by ISBN, not individual copy identities.</p></div></div><div class="shelf-layout"><div class="panel form-panel"><div class="panel-head"><div><h2>Add a shelf</h2><p class="muted">Example codes: A-01, A-02, REF-01.</p></div></div>{% if request.query_params.get('error') %}<div class="alert">That shelf code already exists.</div>{% endif %}<form method="post" action="/shelves"><div class="field"><label>Shelf code *</label><input name="code" required placeholder="e.g. A-01"></div><div class="field"><label>Area / section</label><input name="area" placeholder="e.g. Ground floor · Fiction"></div><div class="field"><label>Description</label><input name="description" placeholder="Optional details"></div><button class="btn btn-primary full">Create shelf</button></form></div>
+<div class="panel"><div class="panel-head"><div><h2>Registered locations <span class="count-pill">{{ shelves|length }}</span></h2><p class="muted">Currently assigned available quantities</p></div></div>{% if shelves %}<div class="shelf-list">{% for s in shelves %}<div class="shelf-row"><div class="shelf-symbol">▦</div><div class="shelf-info"><b>{{ s.code }}</b><small>{{ s.area or 'Area not specified' }}{% if s.description %} · {{ s.description }}{% endif %}</small></div><div class="shelf-count">{{ s.stock|sum(attribute='quantity') }} units</div></div>{% endfor %}</div>{% else %}<div class="empty-state compact"><div class="empty-icon">▦</div><h3>No shelves yet</h3><p>Create your first location code.</p></div>{% endif %}</div></div>{% endblock %}

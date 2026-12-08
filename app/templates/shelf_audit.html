@@ -3,11 +3,11 @@
 {% block content %}
 <div class="page-heading"><div><p class="eyebrow">LIBRARY INTELLIGENCE / PHASE 5</p><h1>Smart shelf audit</h1><p class="muted">Scan the ISBNs physically present on one shelf. LIBRIX compares the scanned quantities with the shelf catalogue and flags possible misplaced or missing titles.</p></div><a class="btn btn-light" href="/shelves">Manage shelves</a></div>
 {% if not shelves %}
-<div class="panel audit-empty"><h2>No shelves have been created yet</h2><p class="muted">Create shelf codes first, then assign book copies to those shelves from each book's details page. The audit needs those expected locations to detect discrepancies.</p><a class="btn btn-primary" href="/shelves">Create your first shelf</a></div>
+<div class="panel audit-empty"><h2>No shelves have been created yet</h2><p class="muted">Create shelf codes first, then assign ISBN quantities to those shelves from each book's details page. The audit needs those expected locations to detect discrepancies.</p><a class="btn btn-primary" href="/shelves">Create your first shelf</a></div>
 {% else %}
 <div class="panel audit-setup">
   <div class="field"><label for="audit-shelf">Choose the shelf you're physically checking</label><select id="audit-shelf"><option value="">Select a shelf</option>{% for shelf in shelves %}<option value="{{ shelf.id }}">{{ shelf.code }}{% if shelf.area %} · {{ shelf.area }}{% endif %}</option>{% endfor %}</select></div>
-  <div class="scanner-toolbar"><button id="audit-start" type="button" class="btn btn-primary" onclick="beginShelfAudit()">Start shelf scan</button><button type="button" class="btn btn-dark" onclick="finishShelfScan()">Stop camera</button><span class="muted scanner-note">Scan each physical copy once. Pause briefly between identical ISBNs.</span></div>
+  <div class="scanner-toolbar"><button id="audit-start" type="button" class="btn btn-primary" onclick="beginShelfAudit()">Start shelf scan</button><button type="button" class="btn btn-dark" onclick="finishShelfScan()">Stop camera</button><span class="muted scanner-note">Scan each book once; repeated ISBN scans count multiple units.</span></div>
   <div id="librix-scanner" class="scanner-box" hidden><div class="scanner-topline"><b>Scan ISBN barcodes on this shelf</b><div class="scanner-controls"><button id="librix-torch" type="button" class="btn btn-small btn-light" onclick="toggleLibrixTorch()" hidden>Turn light on</button><button type="button" class="btn btn-small btn-light" onclick="stopLibrixScanner()">Close scanner</button></div></div><div id="librix-reader"></div><p id="librix-scan-status" class="hint" role="status" aria-live="polite">Starting camera…</p></div>
 </div>
 <div class="audit-grid">
