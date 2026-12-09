@@ -1,34 +1,89 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}LIBRIX AI{% endblock %}</title><link rel="stylesheet" href="/static/style.css"></head>
+<title>{% block title %}LIBRIX{% endblock %}</title><link rel="icon" type="image/svg+xml" href="/static/librix-mark.svg"><link rel="stylesheet" href="/static/style.css"></head>
 <body>
 {% if request.session.get('user_id') %}
 <div class="app-shell">
-<aside class="sidebar">
-<a class="brand" href="/"><span class="brand-mark">L</span><span>LIBRIX<span class="brand-ai"> AI</span><small>LIBRARY WORKSPACE</small></span></a>
+<aside class="sidebar" id="appSidebar">
+<a class="brand" href="/" aria-label="LIBRIX home"><span class="brand-mark" aria-hidden="true">
+<svg viewBox="0 0 48 48" role="img" focusable="false">
+  <g fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 10h8v27H8z"/>
+    <path d="M20 10h8v27h-8z"/>
+    <path d="M31 11l6-2 9 25-6 2z"/>
+  </g>
+</svg><span class="brand-word">LIBRIX</span></span></a>
 <div class="nav-label">WORKSPACE</div>
 {% if user.role == 'admin' %}
-<a class="nav-link {% if request.url.path == '/admin' %}active{% endif %}" href="/admin">◫ <span>Overview</span></a>
-<a class="nav-link {% if request.url.path.startswith('/admin/users') %}active{% endif %}" href="/admin/users">♙ <span>User management</span></a>
-<a class="nav-link" href="/librarian">▤ <span>Library operations</span></a>
-<a class="nav-link" href="/librarian/circulation">⇄ <span>Issue & return</span></a>
-<a class="nav-link" href="/shelves">▦ <span>Shelves & locations</span></a>
-<a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit">⌕ <span>Smart shelf audit</span></a>
+<a class="nav-link {% if request.url.path == '/admin' %}active{% endif %}" href="/admin" title="Overview"><span class="nav-icon" aria-hidden="true">◫</span> <span>Overview</span></a>
+<a class="nav-link {% if request.url.path.startswith('/admin/users') %}active{% endif %}" href="/admin/users" title="User management"><span class="nav-icon" aria-hidden="true">♙</span> <span>User management</span></a>
+<a class="nav-link" href="/librarian" title="Library operations"><span class="nav-icon" aria-hidden="true">▤</span> <span>Library operations</span></a>
+<a class="nav-link" href="/librarian/circulation" title="Issue & return"><span class="nav-icon" aria-hidden="true">⇄</span> <span>Issue & return</span></a>
+<a class="nav-link" href="/shelves" title="Shelves & locations"><span class="nav-icon" aria-hidden="true">▦</span> <span>Shelves & locations</span></a>
+<a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
 {% elif user.role == 'librarian' %}
-<a class="nav-link {% if request.url.path == '/librarian' %}active{% endif %}" href="/librarian">◫ <span>Dashboard</span></a>
-<a class="nav-link" href="/librarian/circulation">⇄ <span>Issue & return</span></a>
-<a class="nav-link {% if request.url.path.startswith('/books') %}active{% endif %}" href="/books">▤ <span>Book catalogue</span></a>
-<a class="nav-link {% if request.url.path == '/shelves' %}active{% endif %}" href="/shelves">▦ <span>Shelves & locations</span></a>
-<a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit">⌕ <span>Smart shelf audit</span></a>
+<a class="nav-link {% if request.url.path == '/librarian' %}active{% endif %}" href="/librarian" title="Dashboard"><span class="nav-icon" aria-hidden="true">◫</span> <span>Dashboard</span></a>
+<a class="nav-link" href="/librarian/circulation" title="Issue & return"><span class="nav-icon" aria-hidden="true">⇄</span> <span>Issue & return</span></a>
+<a class="nav-link {% if request.url.path.startswith('/books') %}active{% endif %}" href="/books" title="Book catalogue"><span class="nav-icon" aria-hidden="true">▤</span> <span>Book catalogue</span></a>
+<a class="nav-link {% if request.url.path == '/shelves' %}active{% endif %}" href="/shelves" title="Shelves & locations"><span class="nav-icon" aria-hidden="true">▦</span> <span>Shelves & locations</span></a>
+<a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
 {% else %}
-<a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student">⌂ <span>Student home</span></a>
+<a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student" title="Student home"><span class="nav-icon" aria-hidden="true">⌂</span> <span>Student home</span></a>
 {% endif %}
 
-<form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit">↪ <span>Sign out</span></button></form>
+<form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
 </aside>
-<main class="main-area"><header class="topbar"><div><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
+<main class="main-area"><header class="topbar"><div><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span><span class="notification-dot"></span></button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">Workspace</span></div><div class="notification-empty"><span class="notification-empty-icon">✓</span><b>You’re all caught up</b><small>New library activity and reminders will appear here when available.</small></div><a href="/librarian/circulation" class="notification-link">View circulation <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
 <section class="content">{% block content %}{% endblock %}</section><footer>LIBRARY WORKSPACE</footer></main>
 </div>
 {% else %}{% block standalone %}{% endblock %}{% endif %}
+<script>
+(function(){
+  function enhanceStudentSelectors(){
+    document.querySelectorAll('select[name="student_id"][data-student-search="true"]').forEach(function(select){
+      if(select.dataset.searchEnhanced === 'true') return;
+      select.dataset.searchEnhanced = 'true';
+      var input = document.createElement('input');
+      input.type = 'search';
+      input.className = 'student-select-search';
+      input.placeholder = 'Search student by name or username…';
+      input.setAttribute('aria-label','Search students by name or username');
+      input.autocomplete = 'off';
+      select.parentNode.insertBefore(input, select);
+      var options = Array.from(select.options).map(function(option){
+        return { option: option, text: option.textContent.toLocaleLowerCase(), value: option.value };
+      });
+      input.addEventListener('input', function(){
+        var query = input.value.trim().toLocaleLowerCase();
+        options.forEach(function(item){
+          if(!item.value){ item.option.hidden = false; return; }
+          item.option.hidden = !!query && !item.text.includes(query);
+        });
+        if(select.selectedOptions.length && select.selectedOptions[0].hidden) select.value = '';
+      });
+      var hint = document.createElement('small');
+      hint.className = 'student-select-hint';
+      hint.textContent = 'Type a student name or username to narrow the list.';
+      select.insertAdjacentElement('afterend', hint);
+    });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', enhanceStudentSelectors);
+  else enhanceStudentSelectors();
+})();
+</script>
+
+<script>
+(function(){
+ const root=document.documentElement;
+ let saved='light';
+ try{saved=localStorage.getItem('librix-theme')||'light'}catch(e){}
+ root.dataset.theme=saved;
+ const button=document.getElementById('themeToggle');
+ const label=document.getElementById('themeLabel');
+ const icon=document.getElementById('themeIcon');
+ function update(){if(!button)return;const dark=root.dataset.theme==='dark';label.textContent=dark?'Light mode':'Dark mode';icon.textContent=dark?'☼':'◐';button.setAttribute('aria-label',dark?'Switch to light theme':'Switch to dark theme')}
+ if(button){update();button.addEventListener('click',function(){root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('librix-theme',root.dataset.theme)}catch(e){}update()})}
+})();
+</script>
 {% block scripts %}{% endblock %}
 </body></html>

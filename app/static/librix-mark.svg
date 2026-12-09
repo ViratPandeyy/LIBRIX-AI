@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96" role="img" aria-label="LIBRIX">
+  <rect width="120" height="96" rx="18" fill="#713d4b"/>
+  <g fill="none" stroke="#f7ede2" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M45 14h10v42H45z"/>
+    <path d="M60 14h10v42H60z"/>
+    <path d="M75 16l8-2 14 39-8 3z"/>
+  </g>
+  <text x="60" y="79" text-anchor="middle" fill="#f7ede2" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" letter-spacing=".5">LIBRIX</text>
+</svg>
