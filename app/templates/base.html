@@ -5,7 +5,7 @@
 {% if request.session.get('user_id') %}
 <div class="app-shell">
 <aside class="sidebar">
-<a class="brand" href="/"><span class="brand-mark">L</span><span>LIBRIX<span class="brand-ai"> AI</span><small>SMART LIBRARY SYSTEM</small></span></a>
+<a class="brand" href="/"><span class="brand-mark">L</span><span>LIBRIX<span class="brand-ai"> AI</span><small>LIBRARY WORKSPACE</small></span></a>
 <div class="nav-label">WORKSPACE</div>
 {% if user.role == 'admin' %}
 <a class="nav-link {% if request.url.path == '/admin' %}active{% endif %}" href="/admin">◫ <span>Overview</span></a>
@@ -23,11 +23,11 @@
 {% else %}
 <a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student">⌂ <span>Student home</span></a>
 {% endif %}
-<div class="sidebar-note"><span class="note-dot"></span> Phase 5 · Smart scanning & shelf audit</div>
+
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit">↪ <span>Sign out</span></button></form>
 </aside>
-<main class="main-area"><header class="topbar"><div><span class="eyebrow">LIBRARY OPERATIONS</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
-<section class="content">{% block content %}{% endblock %}</section><footer>LIBRIX AI <span>·</span> Phase 5 Smart Scan & Shelf Audit</footer></main>
+<main class="main-area"><header class="topbar"><div><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
+<section class="content">{% block content %}{% endblock %}</section><footer>LIBRARY WORKSPACE</footer></main>
 </div>
 {% else %}{% block standalone %}{% endblock %}{% endif %}
 {% block scripts %}{% endblock %}
