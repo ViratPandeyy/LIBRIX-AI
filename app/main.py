@@ -211,6 +211,19 @@ def add_quantity(book_id:int,quantity:int=Form(1),shelf_id:str=Form(""),db:Sessi
             else:db.add(BookLocation(book_id=book_id,shelf_id=sid,quantity=quantity))
     db.commit();return RedirectResponse(f"/books/{book_id}?added={quantity}",status_code=303)
 
+@app.post("/books/{book_id}/delete")
+def delete_book(book_id:int,db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    book=db.get(Book,book_id)
+    if not book:
+        return RedirectResponse("/books?delete=notfound",status_code=303)
+    has_loans=db.query(Loan.id).filter(Loan.book_id==book_id).first() is not None
+    has_reservations=db.query(Reservation.id).filter(Reservation.book_id==book_id).first() is not None
+    if has_loans or has_reservations:
+        return RedirectResponse(f"/books/{book_id}?error=history",status_code=303)
+    db.delete(book)
+    db.commit()
+    return RedirectResponse("/books?deleted=1",status_code=303)
+
 @app.get("/shelves",response_class=HTMLResponse)
 def shelves_page(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     shelves=db.query(Shelf).options(joinedload(Shelf.stock)).order_by(Shelf.code).all()
