@@ -1,4 +1,5 @@
 import io, os
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 from dotenv import load_dotenv
@@ -52,7 +53,37 @@ def require_roles(*roles):
         if user.role not in roles:raise HTTPException(status_code=303,headers={"Location":role_home(user.role)})
         return user
     return checker
-def page(request,name,**context):return templates.TemplateResponse(name,{"request":request,**context})
+def page(request,name,**context):
+    user=context.get("user")
+    notifications=[]
+    if user:
+        notify_db=SessionLocal()
+        try:
+            if user.role in ("admin","librarian"):
+                active=notify_db.query(Loan).options(joinedload(Loan.book),joinedload(Loan.student)).filter(Loan.status=="Active").order_by(Loan.due_at.asc()).limit(100).all()
+                for loan in active:
+                    if loan.due_at and loan.due_at.date() < datetime.now().date():
+                        notifications.append({"title":"Overdue book","detail":f"{loan.book.title} is overdue for {loan.student.full_name}.","href":"/librarian/circulation","kind":"warning"})
+                        if len(notifications)>=4: break
+                pending=notify_db.query(Reservation).options(joinedload(Reservation.book),joinedload(Reservation.student)).filter(Reservation.status=="Pending").order_by(Reservation.created_at.asc()).limit(4).all()
+                for reservation in pending:
+                    notifications.append({"title":"Pending reservation","detail":f"{reservation.book.title} requested by {reservation.student.full_name}.","href":"/librarian/circulation","kind":"info"})
+                    if len(notifications)>=6: break
+            elif user.role == "student":
+                student_loans=notify_db.query(Loan).options(joinedload(Loan.book)).filter(Loan.student_id==user.id,Loan.status=="Active").order_by(Loan.due_at.asc()).limit(8).all()
+                for loan in student_loans:
+                    if loan.due_at and loan.due_at.date() < datetime.now().date():
+                        notifications.append({"title":"Book overdue","detail":f"Please return {loan.book.title} as soon as possible.","href":"/student","kind":"warning"})
+                    elif loan.due_at and (loan.due_at.date()-datetime.now().date()).days <= 2:
+                        notifications.append({"title":"Return reminder","detail":f"{loan.book.title} is due on {loan.due_at.strftime('%d %b %Y')}.","href":"/student","kind":"info"})
+                recent_reservations=notify_db.query(Reservation).options(joinedload(Reservation.book)).filter(Reservation.student_id==user.id).order_by(Reservation.created_at.desc()).limit(4).all()
+                for reservation in recent_reservations:
+                    if reservation.status != "Pending":
+                        notifications.append({"title":"Reservation update","detail":f"{reservation.book.title}: {reservation.status.lower()}.","href":"/student","kind":"info"})
+        finally:
+            notify_db.close()
+    context["notifications"]=notifications
+    return templates.TemplateResponse(name,{"request":request,**context})
 
 def seed_admin():
     db=SessionLocal()

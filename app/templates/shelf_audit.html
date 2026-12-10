@@ -7,7 +7,8 @@
 {% else %}
 <div class="panel audit-setup">
   <div class="field"><label for="audit-shelf">Choose the shelf you're physically checking</label><select id="audit-shelf"><option value="">Select a shelf</option>{% for shelf in shelves %}<option value="{{ shelf.id }}">{{ shelf.code }}{% if shelf.area %} · {{ shelf.area }}{% endif %}</option>{% endfor %}</select></div>
-  <div class="scanner-toolbar"><button id="audit-start" type="button" class="btn btn-primary" onclick="beginShelfAudit()">Start shelf scan</button><button type="button" class="btn btn-dark" onclick="finishShelfScan()">Stop camera</button><span class="muted scanner-note">Scan each book once; repeated ISBN scans count multiple units.</span></div>
+  <div class="hardware-scan-row audit-hardware-row"><label for="audit-hardware-input">USB / Bluetooth scanner</label><input id="audit-hardware-input" type="text" inputmode="none" autocomplete="off" placeholder="Focus here, then scan each book"><small>Each scan is counted just like a camera scan. Press Enter after scanning.</small></div>
+  <div class="scanner-toolbar"><button id="audit-start"  type="button" class="btn btn-primary" onclick="beginShelfAudit()">Start shelf scan</button><button type="button" class="btn btn-dark" onclick="finishShelfScan()">Stop camera</button><span class="muted scanner-note">Scan each book once; repeated ISBN scans count multiple units.</span></div>
   <div id="librix-scanner" class="scanner-box" hidden><div class="scanner-topline"><b>Scan ISBN barcodes on this shelf</b><div class="scanner-controls"><button id="librix-torch" type="button" class="btn btn-small btn-light" onclick="toggleLibrixTorch()" hidden>Turn light on</button><button type="button" class="btn btn-small btn-light" onclick="stopLibrixScanner()">Close scanner</button></div></div><div id="librix-reader"></div><p id="librix-scan-status" class="hint" role="status" aria-live="polite">Starting camera…</p></div>
 </div>
 <div class="audit-grid">
@@ -51,6 +52,11 @@ function handleAuditISBN(isbn) {
   auditISBNs.push(isbn);
   renderAuditScans();
 }
+document.getElementById('audit-hardware-input')?.addEventListener('keydown',function(event){
+  if(event.key!=='Enter')return;event.preventDefault();
+  window.acceptLibrixHardwareScan(this.value,null,handleAuditISBN);
+  this.value='';
+});
 function beginShelfAudit() {
   const shelf = document.getElementById('audit-shelf');
   if (!shelf.value) { alert('Choose a shelf before starting the scan.'); return; }

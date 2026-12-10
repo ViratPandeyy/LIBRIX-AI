@@ -3,10 +3,10 @@
 {% block content %}
 <div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>System overview <span class="wave">✦</span></h1><p class="muted">Manage access and monitor the library platform.</p></div><a class="btn btn-primary" href="/admin/users">＋ Manage users</a></div>
 <div class="stats-grid">
-<div class="stat-card"><div class="stat-top"><span class="stat-icon indigo">♙</span><span class="stat-label">TOTAL ACCOUNTS</span></div><div class="stat-number">{{ users_count }}</div><div class="stat-caption">Registered system users</div></div>
-<div class="stat-card"><div class="stat-top"><span class="stat-icon blue">▣</span><span class="stat-label">STUDENTS</span></div><div class="stat-number">{{ students }}</div><div class="stat-caption">Student portal accounts</div></div>
-<div class="stat-card"><div class="stat-top"><span class="stat-icon green">▤</span><span class="stat-label">LIBRARIANS</span></div><div class="stat-number">{{ librarians }}</div><div class="stat-caption">Library staff accounts</div></div>
-<div class="stat-card"><div class="stat-top"><span class="stat-icon amber">▦</span><span class="stat-label">TOTAL QUANTITY</span></div><div class="stat-number">{{ copies_count }}</div><div class="stat-caption">{{ books_count }} distinct ISBN records</div></div>
+<a class="stat-card stat-card-link" href="/admin/users"><div class="stat-top"><span class="stat-icon indigo">♙</span><span class="stat-label">TOTAL ACCOUNTS</span></div><div class="stat-number">{{ users_count }}</div><div class="stat-caption">Registered system users</div></a>
+<a class="stat-card stat-card-link" href="/admin/users"><div class="stat-top"><span class="stat-icon blue">▣</span><span class="stat-label">STUDENTS</span></div><div class="stat-number">{{ students }}</div><div class="stat-caption">Student portal accounts</div></a>
+<a class="stat-card stat-card-link" href="/admin/users"><div class="stat-top"><span class="stat-icon green">▤</span><span class="stat-label">LIBRARIANS</span></div><div class="stat-number">{{ librarians }}</div><div class="stat-caption">Library staff accounts</div></a>
+<a class="stat-card stat-card-link" href="/books"><div class="stat-top"><span class="stat-icon amber">▦</span><span class="stat-label">TOTAL QUANTITY</span></div><div class="stat-number">{{ copies_count }}</div><div class="stat-caption">{{ books_count }} distinct ISBN records</div></a>
 </div>
 <div class="dashboard-grid">
 <div class="panel"><div class="panel-head"><div><h2>Role-based access</h2><p class="muted">Three workspaces with separate permissions.</p></div></div>

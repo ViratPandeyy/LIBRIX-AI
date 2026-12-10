@@ -188,6 +188,14 @@
     if (box) box.hidden = true;
   }
 
+  // Keyboard-wedge scanners type a barcode and send Enter. Route their value
+  // through the same ISBN validation and callback used by the camera scanner.
+  window.acceptLibrixHardwareScan = function(value, targetId, detectedCallback) {
+    targetInput = targetId ? byId(targetId) : null;
+    onDetected = typeof detectedCallback === 'function' ? detectedCallback : null;
+    acceptScan(value);
+  };
+
   window.startLibrixScanner = startLibrixScanner;
   window.stopLibrixScanner = stopLibrixScanner;
   window.toggleLibrixTorch = toggleTorch;

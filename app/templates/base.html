@@ -33,7 +33,7 @@
 
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
 </aside>
-<main class="main-area"><header class="topbar"><div><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span><span class="notification-dot"></span></button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">Workspace</span></div><div class="notification-empty"><span class="notification-empty-icon">✓</span><b>You’re all caught up</b><small>New library activity and reminders will appear here when available.</small></div><a href="/librarian/circulation" class="notification-link">View circulation <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
+<button class="mobile-nav-backdrop" id="mobileNavBackdrop" type="button" aria-label="Close navigation"></button><main class="main-area"><header class="topbar"><button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span></span><span></span><span></span></button><div class="topbar-heading"><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span>{% if notifications %}<span class="notification-dot"></span>{% endif %}</button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">Workspace</span></div>{% if notifications %}<div class="notification-items">{% for item in notifications %}<a class="notification-item" href="{{ item.href }}"><span class="notification-item-dot {{ item.kind }}"></span><span><b>{{ item.title }}</b><small>{{ item.detail }}</small></span></a>{% endfor %}</div>{% else %}<div class="notification-empty"><span class="notification-empty-icon">✓</span><b>You’re all caught up</b><small>No overdue loans or pending reservations need your attention.</small></div>{% endif %}<a href="/librarian/circulation" class="notification-link">Open circulation <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
 <section class="content">{% block content %}{% endblock %}</section><footer>LIBRARY WORKSPACE</footer></main>
 </div>
 {% else %}{% block standalone %}{% endblock %}{% endif %}
@@ -85,5 +85,40 @@
  if(button){update();button.addEventListener('click',function(){root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('librix-theme',root.dataset.theme)}catch(e){}update()})}
 })();
 </script>
+
+<script>
+(function(){
+ const shell=document.querySelector('.app-shell');
+ const toggle=document.getElementById('mobileMenuToggle');
+ const backdrop=document.getElementById('mobileNavBackdrop');
+ const sidebar=document.getElementById('appSidebar');
+ if(!shell||!toggle||!backdrop||!sidebar)return;
+ function close(){shell.classList.remove('mobile-nav-open');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation')}
+ function open(){shell.classList.add('mobile-nav-open');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','Close navigation')}
+ toggle.addEventListener('click',()=>shell.classList.contains('mobile-nav-open')?close():open());
+ backdrop.addEventListener('click',close);
+ sidebar.querySelectorAll('a').forEach(link=>link.addEventListener('click',close));
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')close()});
+})();
+</script>
+<script>
+(function(){
+ const button=document.getElementById('notificationToggle');
+ const panel=document.getElementById('notificationPanel');
+ if(!button||!panel)return;
+ function close(){panel.hidden=true;button.setAttribute('aria-expanded','false')}
+ button.addEventListener('click',event=>{event.stopPropagation();panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden))});
+ panel.addEventListener('click',event=>event.stopPropagation());
+ document.addEventListener('click',close);
+ document.addEventListener('keydown',event=>{if(event.key==='Escape')close()});
+})();
+</script>
+<script>
+(function(){
+ if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ document.documentElement.classList.add('librix-motion');
+})();
+</script>
+
 {% block scripts %}{% endblock %}
 </body></html>
