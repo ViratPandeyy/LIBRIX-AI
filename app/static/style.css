@@ -477,3 +477,36 @@ html[data-theme="dark"] .brand-mark{background:#713d4b;color:#f7ede2}
 .btn-danger:hover{background:#fff1f0}
 .heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 @media(max-width:600px){.heading-actions{width:100%}.heading-actions form,.heading-actions .btn{flex:1}}
+
+
+/* Final blue-theme corrections: sign-in identity and dark palette. */
+.login-logo{color:#0B1E3D}
+.login-logo img{box-shadow:0 7px 18px rgba(37,99,235,.20)}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --ink:#E8F4FF;--muted:#A9C2E2;--line:#24436C;--bg:#07152D;
+  --surface:#0B1E3D;--surface-raised:#122B50;--primary:#2563EB;
+  --navy:#0B1E3D;--accent:#7CC4FF;--accent-soft:#173B68;
+  --shadow:0 8px 26px rgba(0,0,0,.28);
+}
+html[data-theme="dark"] body,html[data-theme="dark"] .app-shell{background:var(--bg);color:var(--ink)}
+html[data-theme="dark"] .sidebar{background:#06132A!important;border-color:#17365F;color:#D7E9FF}
+html[data-theme="dark"] .brand-mark{background:#2563EB!important;color:#E8F4FF}
+html[data-theme="dark"] .brand-word{color:#E8F4FF}
+html[data-theme="dark"] .topbar{background:rgba(11,30,61,.96);border-color:var(--line)}
+html[data-theme="dark"] .topbar-title,html[data-theme="dark"] .page-heading h1,html[data-theme="dark"] .panel h2,html[data-theme="dark"] .book-link,html[data-theme="dark"] .quick-action b,html[data-theme="dark"] .missing-mini b,html[data-theme="dark"] .shelf-info b{color:#E8F4FF}
+html[data-theme="dark"] .stat-card,html[data-theme="dark"] .panel,html[data-theme="dark"] .login-card,html[data-theme="dark"] .student-book{background:var(--surface);border-color:var(--line);box-shadow:var(--shadow)}
+html[data-theme="dark"] .stat-number{color:#E8F4FF}
+html[data-theme="dark"] input,html[data-theme="dark"] select,html[data-theme="dark"] textarea,html[data-theme="dark"] .search-bar{background:#122B50!important;color:#E8F4FF!important;border-color:#315783!important}
+html[data-theme="dark"] label,html[data-theme="dark"] .field label{color:#C6DDF7}
+html[data-theme="dark"] .btn-primary{background:#2563EB!important;color:#fff}
+html[data-theme="dark"] .btn-primary:hover{background:#1D4ED8!important}
+html[data-theme="dark"] .btn-light{background:#122B50;border-color:#315783;color:#E8F4FF}
+html[data-theme="dark"] .quick-icon,html[data-theme="dark"] .empty-icon,html[data-theme="dark"] .role-icon,html[data-theme="dark"] .shelf-symbol{background:#173B68;color:#7CC4FF}
+html[data-theme="dark"] .student-hero{background:#0B1E3D}
+html[data-theme="dark"] .student-note,html[data-theme="dark"] .audit-safe-note{background:#122B50;border-color:#24436C;color:#C6DDF7}
+html[data-theme="dark"] .login-page{background:radial-gradient(circle at 20% 15%,#173B68,transparent 35%),radial-gradient(circle at 80% 80%,#0B1E3D,transparent 35%),#07152D}
+html[data-theme="dark"] .login-card h1{color:#E8F4FF}
+html[data-theme="dark"] .login-logo{color:#E8F4FF}
+html[data-theme="dark"] .notification-toggle{background:#122B50;border-color:#315783;color:#E8F4FF}
+html[data-theme="dark"] .avatar{background:#173B68;color:#E8F4FF;border-color:#315783}
