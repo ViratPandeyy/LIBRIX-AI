@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}LIBRIX{% endblock %}</title><link rel="icon" type="image/svg+xml" href="/static/librix-mark.svg"><link rel="stylesheet" href="/static/style.css"></head>
 <body>
+<div class="librix-page-loader" id="librixPageLoader" aria-hidden="true"><div class="page-loader-book"><span></span><span></span></div><div class="page-loader-caption">OPENING YOUR LIBRARY</div></div>
 <div class="librix-intro" id="librixIntro" aria-hidden="true">
   <div class="librix-intro-mark">
     <svg viewBox="0 0 48 48" focusable="false" aria-hidden="true">
@@ -86,6 +87,28 @@
 
 <script>
 (function(){
+ const loader=document.getElementById('librixPageLoader');
+ if(!loader || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+ let pending=false;
+ function show(){if(pending)return;pending=true;loader.classList.add('is-active');}
+ document.addEventListener('click',function(e){
+   const link=e.target.closest('a[href]');
+   if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+   const href=link.getAttribute('href');
+   if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
+   try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
+   show();
+ },true);
+ document.addEventListener('submit',function(e){
+   const form=e.target;
+   if(form.matches('[data-no-page-loader]') || form.target==='_blank') return;
+   show();
+ },true);
+ window.addEventListener('pageshow',function(){pending=false;loader.classList.remove('is-active');});
+})();
+</script>
+<script>
+(function(){
  const root=document.documentElement;
  let saved='light';
  try{saved=localStorage.getItem('librix-theme')||'light'}catch(e){}
@@ -123,6 +146,28 @@
  panel.addEventListener('click',event=>event.stopPropagation());
  document.addEventListener('click',close);
  document.addEventListener('keydown',event=>{if(event.key==='Escape')close()});
+})();
+</script>
+<script>
+(function(){
+ const loader=document.getElementById('librixPageLoader');
+ if(!loader || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+ let pending=false;
+ function show(){if(pending)return;pending=true;loader.classList.add('is-active');}
+ document.addEventListener('click',function(e){
+   const link=e.target.closest('a[href]');
+   if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+   const href=link.getAttribute('href');
+   if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
+   try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
+   show();
+ },true);
+ document.addEventListener('submit',function(e){
+   const form=e.target;
+   if(form.matches('[data-no-page-loader]') || form.target==='_blank') return;
+   show();
+ },true);
+ window.addEventListener('pageshow',function(){pending=false;loader.classList.remove('is-active');});
 })();
 </script>
 <script>

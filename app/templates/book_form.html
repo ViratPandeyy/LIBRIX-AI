@@ -3,13 +3,13 @@
 {% block content %}
 <div class="page-heading"><div><p class="eyebrow">COLLECTION / NEW RECORD</p><h1>Add a book</h1><p class="muted">Create one catalogue record for an ISBN and enter how many copies the library owns.</p></div><a class="btn btn-light" href="/books">← Back to catalogue</a></div>
 {% if error %}<div class="alert">{{ error }}</div>{% endif %}
-<form method="post" action="/books/new" class="form-layout">
+<form method="post" enctype="multipart/form-data" action="/books/new" class="form-layout">
  <div class="panel form-panel"><div class="panel-head"><div><h2>Book details</h2><p class="muted">Scan or type the ISBN printed on the back cover.</p></div><span class="step-tag">01 · TITLE</span></div>
  <div class="form-grid"><div class="field span-2"><label>Book title <em>*</em></label><input name="title" required placeholder="e.g. The Blue Umbrella"></div>
  <div class="field"><label>Author</label><input name="author" placeholder="Author name"></div><div class="field"><label>ISBN / barcode number</label><input name="isbn" placeholder="e.g. 9780143464525" inputmode="numeric"></div>
  <div class="field"><label>Category / subject</label><input name="category" placeholder="e.g. Fiction, Science"></div><div class="field"><label>Publisher</label><input name="publisher" placeholder="Publisher name"></div>
  <div class="field"><label>Publication year</label><input name="publication_year" type="number" min="1000" max="2100" placeholder="e.g. 2022"></div><div class="field"><label>Language</label><input name="language" value="English"></div>
- <div class="field span-2"><label>Description / notes</label><textarea name="description" rows="3" placeholder="Optional description"></textarea></div></div>
+ <div class="field span-2"><label>Book cover image (JPG, PNG or WebP · max 3 MB)</label><input type="file" name="cover" accept="image/jpeg,image/png,image/webp"><small class="hint">This cover will appear in the catalogue and student dashboard.</small></div><div class="field span-2"><label>Description / notes</label><textarea name="description" rows="3" placeholder="Optional description"></textarea></div></div>
  </div>
  <div class="panel form-panel"><div class="panel-head"><div><h2>Library quantity</h2><p class="muted">No separate LIBRIX sticker or accession code is needed for normal issue and return.</p></div><span class="step-tag">02 · INVENTORY</span></div>
  <div class="form-grid"><div class="field"><label>Total quantity owned *</label><input name="total_copies" type="number" min="1" max="500" value="1" required><small class="hint">For example, enter 3 if the library owns three copies of this ISBN.</small></div><div class="field"><label>Shelf location (optional)</label><select name="shelf_id"><option value="">Unassigned for now</option>{% for s in shelves %}<option value="{{ s.id }}">{{ s.code }}{% if s.area %} · {{ s.area }}{% endif %}</option>{% endfor %}</select>{% if not shelves %}<small class="hint">You can create shelf locations later.</small>{% endif %}</div></div>

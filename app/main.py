@@ -1,13 +1,13 @@
-import io, os
+import io, os, base64
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request, Depends, Form, HTTPException, Body
+from fastapi import FastAPI, Request, Depends, Form, HTTPException, Body, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import or_, func
+from sqlalchemy import or_, func, inspect, text
 from sqlalchemy.orm import Session, joinedload
 from starlette.middleware.sessions import SessionMiddleware
 from openpyxl import Workbook
@@ -20,6 +20,20 @@ from .circulation import router as circulation_router
 
 load_dotenv(); BASE_DIR=Path(__file__).resolve().parent.parent
 Base.metadata.create_all(bind=engine)
+# Lightweight additive migration for existing SQLite/PostgreSQL installations.
+try:
+    inspector = inspect(engine)
+    if "books" in inspector.get_table_names():
+        book_columns = {c["name"]: c for c in inspector.get_columns("books")}
+        if "cover_url" not in book_columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE books ADD COLUMN cover_url TEXT"))
+        elif engine.dialect.name == "postgresql":
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE books ALTER COLUMN cover_url TYPE TEXT"))
+except Exception:
+    # Startup should still expose the underlying migration error in deployment logs.
+    raise
 app=FastAPI(title="LIBRIX AI",version="0.7.0")
 IS_PRODUCTION=os.getenv("LIBRIX_ENV","").lower()=="production"
 SESSION_SECRET=os.getenv("LIBRIX_SECRET_KEY","development-only-change-me")
@@ -135,6 +149,35 @@ def toggle_user(user_id:int,db:Session=Depends(get_db),user:User=Depends(require
     if target.id==user.id:raise HTTPException(400,"You cannot deactivate your own account.")
     target.is_active=0 if target.is_active else 1;db.commit();return RedirectResponse("/admin/users",status_code=303)
 
+@app.post("/admin/users/{user_id}/edit")
+def edit_user(user_id:int,full_name:str=Form(...),username:str=Form(...),email:str=Form(""),role:str=Form(...),password:str=Form(""),db:Session=Depends(get_db),user:User=Depends(require_roles("admin"))):
+    target=db.get(User,user_id)
+    if not target: raise HTTPException(404,"User not found")
+    clean=username.strip().lower()
+    if not clean or role not in ("student","librarian","admin"): raise HTTPException(400,"Invalid account details")
+    duplicate=db.query(User).filter(func.lower(User.username)==clean,User.id!=target.id).first()
+    if duplicate: return RedirectResponse("/admin/users?error=username",status_code=303)
+    target.username=clean; target.full_name=full_name.strip(); target.email=email.strip() or None; target.role=role
+    if password.strip():
+        if len(password)<8: return RedirectResponse("/admin/users?error=password",status_code=303)
+        target.password_hash=hash_password(password)
+    db.commit(); return RedirectResponse("/admin/users?updated=1",status_code=303)
+
+@app.post("/admin/users/{user_id}/delete")
+def delete_user(user_id:int,db:Session=Depends(get_db),user:User=Depends(require_roles("admin"))):
+    target=db.get(User,user_id)
+    if not target: return RedirectResponse("/admin/users?error=notfound",status_code=303)
+    if target.id==user.id: return RedirectResponse("/admin/users?error=self",status_code=303)
+    if target.role=="admin" and db.query(User).filter(User.role=="admin",User.is_active==1).count()<=1:
+        return RedirectResponse("/admin/users?error=lastadmin",status_code=303)
+    has_loans=db.query(Loan.id).filter(or_(Loan.student_id==target.id,Loan.issued_by_id==target.id,Loan.returned_by_id==target.id)).first() is not None
+    has_reservations=db.query(Reservation.id).filter(Reservation.student_id==target.id).first() is not None
+    if has_loans or has_reservations:
+        # Preserve circulation history: deactivate instead of breaking foreign-key history.
+        target.is_active=0; db.commit()
+        return RedirectResponse("/admin/users?deactivated=history",status_code=303)
+    db.delete(target); db.commit(); return RedirectResponse("/admin/users?deleted=1",status_code=303)
+
 @app.get("/student",response_class=HTMLResponse)
 def student_portal(request:Request,q:str="",db:Session=Depends(get_db),user:User=Depends(require_roles("student"))):
     query=db.query(Book)
@@ -167,15 +210,28 @@ def books_page(request:Request,q:str="",db:Session=Depends(get_db),user:User=Dep
 @app.get("/books/new",response_class=HTMLResponse)
 def new_book_page(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     return page(request,"book_form.html",user=user,book=None,shelves=db.query(Shelf).order_by(Shelf.code).all(),error=None)
+async def store_book_cover(upload:UploadFile|None):
+    if not upload or not upload.filename: return None
+    data=await upload.read(3*1024*1024+1)
+    if len(data)>3*1024*1024: raise HTTPException(400,"Cover image must be 3 MB or smaller.")
+    signatures={"image/jpeg":data.startswith(b"\xff\xd8\xff"),"image/png":data.startswith(b"\x89PNG\r\n\x1a\n"),"image/webp":data.startswith(b"RIFF") and data[8:12]==b"WEBP"}
+    mime=upload.content_type or ""
+    if not signatures.get(mime,False): raise HTTPException(400,"Upload a valid JPG, PNG or WebP cover image.")
+    ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[mime]
+    # Store the small cover as a data URL in the database so it survives Render restarts/deploys.
+    return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+
 @app.post("/books/new")
-def create_book(request:Request,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),total_copies:int=Form(1),shelf_id:str=Form(""),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+async def create_book(request:Request,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),total_copies:int=Form(1),shelf_id:str=Form(""),cover:UploadFile|None=File(None),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     shelves=db.query(Shelf).order_by(Shelf.code).all()
     if not 1<=total_copies<=500:return page(request,"book_form.html",user=user,book=None,shelves=shelves,error="Quantity must be between 1 and 500.")
+    cover_url=await store_book_cover(cover)
     clean_isbn=isbn.strip() or None; existing=find_book_by_isbn(db,clean_isbn) if clean_isbn else None
     if existing:
         existing.total_quantity+=total_copies;existing.available_quantity+=total_copies;book=existing
+        if cover_url: existing.cover_url=cover_url
     else:
-        book=Book(title=title.strip(),author=author.strip() or "Unknown",isbn=clean_isbn,publisher=publisher.strip() or None,category=category.strip() or None,publication_year=int(publication_year) if publication_year.strip().isdigit() else None,language=language.strip() or "English",description=description.strip() or None,total_quantity=total_copies,available_quantity=total_copies)
+        book=Book(title=title.strip(),author=author.strip() or "Unknown",isbn=clean_isbn,publisher=publisher.strip() or None,category=category.strip() or None,publication_year=int(publication_year) if publication_year.strip().isdigit() else None,language=language.strip() or "English",description=description.strip() or None,cover_url=cover_url,total_quantity=total_copies,available_quantity=total_copies)
         db.add(book);db.flush()
     if shelf_id.strip().isdigit():
         sid=int(shelf_id);shelf=db.get(Shelf,sid)
@@ -192,9 +248,11 @@ def book_detail(request:Request,book_id:int,db:Session=Depends(get_db),user:User
     book.unavailable_quantity=max(book.total_quantity-book.available_quantity-book.issued_quantity,0)
     return page(request,"book_detail.html",user=user,book=book,shelves=db.query(Shelf).order_by(Shelf.code).all())
 @app.post("/books/{book_id}/edit")
-def edit_book(book_id:int,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+async def edit_book(book_id:int,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),cover:UploadFile|None=File(None),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     b=db.get(Book,book_id)
     if not b:raise HTTPException(404,"Book not found")
+    cover_url=await store_book_cover(cover)
+    if cover_url: b.cover_url=cover_url
     b.title=title.strip();b.author=author.strip() or "Unknown";b.isbn=isbn.strip() or None;b.publisher=publisher.strip() or None;b.category=category.strip() or None;b.publication_year=int(publication_year) if publication_year.strip().isdigit() else None;b.language=language.strip() or "English";b.description=description.strip() or None
     db.commit();return RedirectResponse(f"/books/{book_id}",status_code=303)
 @app.post("/books/{book_id}/copies")
