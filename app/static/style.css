@@ -510,3 +510,35 @@ html[data-theme="dark"] .login-card h1{color:#E8F4FF}
 html[data-theme="dark"] .login-logo{color:#E8F4FF}
 html[data-theme="dark"] .notification-toggle{background:#122B50;border-color:#315783;color:#E8F4FF}
 html[data-theme="dark"] .avatar{background:#173B68;color:#E8F4FF;border-color:#315783}
+
+
+/* LIBRIX motion system: first-visit intro and subtle interface feedback */
+.librix-intro{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle at 50% 42%,#173b68 0,#0b1e3d 48%,#07152d 100%);color:#e8f4ff;opacity:1;visibility:visible;transition:opacity .38s ease,visibility .38s ease}
+.librix-intro.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+.librix-intro-mark{width:76px;height:76px;display:grid;place-items:center;border-radius:23px;background:linear-gradient(145deg,#3478ff,#2563eb);color:#fff;box-shadow:0 14px 42px rgba(37,99,235,.38);animation:librixLogoReveal .72s cubic-bezier(.2,.8,.2,1) both}
+.librix-intro-mark svg{width:48px;height:48px}
+.librix-intro-name{font:800 29px/1 var(--font-heading, sans-serif);letter-spacing:.18em;margin-left:.18em;animation:librixTextReveal .55s .16s ease both}
+.librix-intro-caption{font:600 9px/1.4 var(--font-body, sans-serif);letter-spacing:.22em;color:#9dcaff;animation:librixTextReveal .55s .25s ease both}
+.librix-intro-track{width:150px;height:3px;overflow:hidden;border-radius:8px;background:#24436c;margin-top:13px;animation:librixTextReveal .4s .3s ease both}
+.librix-intro-track span{display:block;width:42%;height:100%;border-radius:8px;background:#7cc4ff;box-shadow:0 0 12px #7cc4ff;animation:librixIntroProgress .85s .25s ease-in-out forwards}
+@keyframes librixLogoReveal{0%{opacity:0;transform:translateY(14px) scale(.82) rotate(-5deg)}65%{opacity:1;transform:translateY(-2px) scale(1.04) rotate(1deg)}100%{transform:translateY(0) scale(1) rotate(0)}}
+@keyframes librixTextReveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes librixIntroProgress{from{transform:translateX(-115%)}to{transform:translateX(255%)}}
+@keyframes librixPageEnter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes librixSoftPop{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.librix-motion .content{animation:librixPageEnter .34s ease both}
+.librix-motion .content .stat-card,.librix-motion .content .quick-action,.librix-motion .content .student-book,.librix-motion .content .shelf-card,.librix-motion .content .book-card{animation:librixSoftPop .34s ease both}
+.librix-motion .content .stats-grid>*:nth-child(2),.librix-motion .content .quick-actions>*:nth-child(2){animation-delay:.045s}
+.librix-motion .content .stats-grid>*:nth-child(3),.librix-motion .content .quick-actions>*:nth-child(3){animation-delay:.09s}
+.librix-motion .content .stats-grid>*:nth-child(4),.librix-motion .content .quick-actions>*:nth-child(4){animation-delay:.135s}
+.librix-motion .content .panel,.librix-motion .content .dashboard-grid,.librix-motion .content .page-heading{animation:librixPageEnter .34s ease both}
+.librix-motion .content button,.librix-motion .content .btn,.librix-motion .theme-toggle,.librix-motion .notification-toggle{transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease,border-color .16s ease}
+.librix-motion .content button:hover,.librix-motion .content .btn:hover,.librix-motion .theme-toggle:hover,.librix-motion .notification-toggle:hover{transform:translateY(-1px)}
+.librix-motion .content input,.librix-motion .content select,.librix-motion .content textarea{transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease}
+.librix-motion .content input:focus,.librix-motion .content select:focus,.librix-motion .content textarea:focus{box-shadow:0 0 0 3px rgba(37,99,235,.13)}
+.librix-motion .content table tbody tr{transition:background-color .15s ease}
+.librix-motion .content table tbody tr:hover{background:var(--accent-soft)}
+.librix-motion .notification-panel:not([hidden]),.librix-motion .modal:not([hidden]),.librix-motion dialog[open]{animation:librixSoftPop .19s ease both}
+.librix-motion .nav-link{transition:color .16s ease,background-color .16s ease,transform .16s ease}
+.librix-motion .nav-link:hover{transform:translateX(2px)}
+@media(prefers-reduced-motion:reduce){.librix-intro{display:none!important}.librix-motion *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

@@ -2,6 +2,18 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}LIBRIX{% endblock %}</title><link rel="icon" type="image/svg+xml" href="/static/librix-mark.svg"><link rel="stylesheet" href="/static/style.css"></head>
 <body>
+<div class="librix-intro" id="librixIntro" aria-hidden="true">
+  <div class="librix-intro-mark">
+    <svg viewBox="0 0 48 48" focusable="false" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 10h8v27H8z"/><path d="M20 10h8v27h-8z"/><path d="M31 11l6-2 9 25-6 2z"/>
+      </g>
+    </svg>
+  </div>
+  <div class="librix-intro-name">LIBRIX</div>
+  <div class="librix-intro-caption">YOUR LIBRARY, BEAUTIFULLY ORGANISED</div>
+  <div class="librix-intro-track"><span></span></div>
+</div>
 {% if request.session.get('user_id') %}
 <div class="app-shell">
 <aside class="sidebar" id="appSidebar">
@@ -115,8 +127,19 @@
 </script>
 <script>
 (function(){
- if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
- document.documentElement.classList.add('librix-motion');
+ const root=document.documentElement;
+ const intro=document.getElementById('librixIntro');
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!reduced) root.classList.add('librix-motion');
+ if(!intro || reduced){if(intro)intro.remove();return;}
+ let seen=false;
+ try{seen=sessionStorage.getItem('librix-intro-seen')==='1';}catch(e){}
+ if(seen){intro.remove();return;}
+ try{sessionStorage.setItem('librix-intro-seen','1');}catch(e){}
+ window.addEventListener('load',function(){
+   window.setTimeout(function(){intro.classList.add('is-leaving');},1050);
+   window.setTimeout(function(){intro.remove();},1450);
+ });
 })();
 </script>
 
