@@ -562,3 +562,9 @@ html[data-theme="dark"] .avatar{background:#173B68;color:#E8F4FF;border-color:#3
 .account-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.account-edit{position:relative}.account-edit summary{list-style:none;cursor:pointer}.account-edit summary::-webkit-details-marker{display:none}.account-edit-form{position:absolute;z-index:30;right:0;top:calc(100% + 8px);width:min(300px,80vw);padding:15px;background:var(--surface-raised);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 38px rgba(11,30,61,.18);display:grid;gap:7px}.account-edit-form label{font-size:11px;font-weight:700;color:var(--muted)}.account-edit-form input,.account-edit-form select{width:100%;min-width:0;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink)}
 html[data-theme="dark"] .account-edit-form{background:#0B1E3D;border-color:#24436C}
 @media(prefers-reduced-motion:reduce){.librix-page-loader{display:none!important}}
+
+
+/* Keep the notification popover above dashboard headings and hero sections on every role. */
+.topbar{position:relative;z-index:100;overflow:visible}
+.notification-wrap{position:relative;z-index:101}
+.notification-panel{z-index:102}
