@@ -138,6 +138,8 @@
   letter-spacing: 0.01em;
   transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
   white-space: nowrap;
+  z-index: 1004;
+  position: relative;
 }
 
 .chatbot-toggle:hover {
@@ -200,16 +202,18 @@
   visibility: hidden;
   transform: translateY(20px) scale(0.98);
   transition: opacity 0.25s ease, visibility 0.25s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.chatbot-panel[hidden] {
-  display: flex !important;
+  z-index: 1005;
 }
 
 .chatbot-panel.is-open {
   opacity: 1;
   visibility: visible;
   transform: translateY(0) scale(1);
+}
+
+/* Ensure panel is visible when is-open even with hidden attribute */
+.chatbot-panel.is-open[hidden] {
+  display: flex !important;
 }
 
 /* Mobile: Full screen from bottom */
@@ -224,7 +228,7 @@
     max-height: 85vh;
     border-radius: 20px 20px 0 0;
     bottom: 0;
-    z-index: 1002;
+    z-index: 2002;
   }
 
   .chatbot-widget {
@@ -238,7 +242,7 @@
     right: 20px;
     padding: 14px;
     border-radius: 50%;
-    z-index: 1003;
+    z-index: 2003;
   }
 
   .chatbot-toggle-label {
@@ -577,10 +581,16 @@
   inset: 0;
   background: rgba(11, 30, 61, 0.5);
   backdrop-filter: blur(4px);
-  z-index: 1001;
+  z-index: 1000;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+@media (max-width: 700px) {
+  .chatbot-backdrop {
+    z-index: 2001;
+  }
 }
 
 .chatbot-backdrop.is-visible {

@@ -46,7 +46,7 @@
 
 {# AI Assistant in sidebar - for all roles #}
 <div class="nav-label">AI ASSISTANT</div>
-<a class="nav-link" href="#" id="sidebarChatbotToggle" title="LIBRIX AI Assistant" aria-label="Open LIBRIX AI Assistant">
+<button class="nav-link" type="button" id="sidebarChatbotToggle" title="LIBRIX AI Assistant" aria-label="Open LIBRIX AI Assistant">
   <span class="nav-icon" aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
       <circle cx="12" cy="12" r="10"></circle>
@@ -55,7 +55,7 @@
     </svg>
   </span>
   <span>AI Assistant</span>
-</a>
+</button>
 
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
 </aside>
@@ -227,6 +227,14 @@
         }
         const backdrop = document.getElementById('mobileNavBackdrop');
         if (backdrop) backdrop.click();
+      }
+    });
+
+    // Also handle keyboard activation
+    sidebarToggle.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        chatbotToggle.click();
       }
     });
   }
