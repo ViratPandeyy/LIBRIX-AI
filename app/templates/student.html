@@ -862,16 +862,7 @@ html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
     const message = elements.input.value.trim();
     if (!message || state.isLoading) return;
 
-    // Content filter - check if question is library/study related
-    if (!isLibraryRelated(message)) {
-      addErrorMessage(
-        "I'm here to help with library and study questions only. " +
-        "I can assist with finding books, recommendations, research help, your loans, and reservations. " +
-        "Please ask me something related to the library or your studies!"
-      );
-      return;
-    }
-
+    // Let the server-side intent parser handle natural language and spelling variations.
     // Add user message
     addMessage(message, 'user');
     elements.input.value = '';
