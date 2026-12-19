@@ -1,4 +1,9 @@
-"""AI Chatbot for LIBRIX - Student book recommendation and search assistant"""
+"""Hybrid Gemini + database chatbot for the LIBRIX student library portal."""
+import json
+import os
+import re
+import urllib.error
+import urllib.request
 from datetime import datetime
 from typing import Optional
 from sqlalchemy import or_, func
@@ -137,13 +142,8 @@ class LibrixChatbot:
         if existing:
             return {"success": False, "message": "You already have a pending reservation for this book"}
 
-        # Check if book is available
-        if book.available_quantity > 0:
-            return {
-                "success": False,
-                "message": "This book is currently available! You can borrow it directly instead of reserving."
-            }
-
+        # The student portal allows reservation requests for both available and
+        # currently unavailable titles; a librarian handles fulfilment.
         # Create reservation
         reservation = Reservation(
             book_id=book_id,
@@ -233,12 +233,151 @@ def is_library_related(message: str, has_history: bool = False) -> bool:
     return any(keyword in lower for keyword in library_keywords)
 
 
-def process_chatbot_message(message: str, student_id: int) -> dict:
+
+def understand_with_gemini(message: str, history=None) -> Optional[dict]:
+    """Convert natural language into a safe, structured library intent.
+
+    Gemini interprets language only. All book facts and actions are resolved
+    against the database below.
+    """
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
+    allowed = {"greeting", "help", "search", "recommend", "first_time", "details",
+               "reserve", "loans", "reservations", "cancel", "study_help", "other"}
+    recent = []
+    for item in (history or [])[-8:]:
+        if not isinstance(item, dict):
+            continue
+        sender = str(item.get("sender", ""))[:12]
+        content = item.get("content", "")
+        if isinstance(content, dict):
+            content = content.get("content", "")
+        recent.append({"role": "assistant" if sender == "bot" else "user",
+                       "text": str(content)[:700]})
+    prompt = (
+        "Classify the student's latest message for a school library assistant. "
+        "Return JSON only with keys intent and query. intent must be one of: "
+        + ", ".join(sorted(allowed)) +
+        ". query is a short corrected book title, author, topic, or reservation ID. "
+        "Understand typos, synonyms, conversational wording, and follow-up references "
+        "using the conversation history. Do not answer the question or invent books. "
+        "Use reserve only when the student clearly asks to reserve; use cancel only "
+        "when they clearly ask to cancel. For unrelated requests use other.\n"
+        "Recent conversation: " + json.dumps(recent, ensure_ascii=False) +
+        "\nLatest message: " + message
+    )
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0, "responseMimeType": "application/json",
+                             "maxOutputTokens": 180}
+    }
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST"
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            raw = json.loads(response.read().decode("utf-8"))
+        text = raw["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text.strip().removeprefix("```json").removesuffix("```").strip())
+        if not isinstance(parsed, dict) or parsed.get("intent") not in allowed:
+            return None
+        parsed["query"] = str(parsed.get("query", "")).strip()[:180]
+        return parsed
+    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError, TypeError):
+        return None
+
+
+def _chatbot_book_card(book):
+    return {"id": book.id, "title": book.title, "author": book.author,
+            "category": book.category, "available": book.available_quantity,
+            "available_quantity": book.available_quantity, "total_quantity": book.total_quantity,
+            "cover_url": book.cover_url}
+
+
+def _unique_book_match(chatbot, query):
+    matches = chatbot.search_books(query)
+    exact = [book for book in matches if book.title.casefold() == query.casefold()]
+    if len(exact) == 1:
+        return exact[0], []
+    if not exact and len(matches) == 1:
+        return matches[0], []
+    return None, matches[:6]
+
+
+def process_chatbot_message(message: str, student_id: int, history=None) -> dict:
     """Process a chatbot message and return a response"""
     db = SessionLocal()
     try:
         chatbot = LibrixChatbot(db)
         message_lower = message.lower().strip()
+
+        # Gemini handles language, spelling, and conversational intent. The
+        # catalogue and all transaction outcomes still come from SQL/database code.
+        if isinstance(history, str):
+            try:
+                history = json.loads(history[:12000]) if history else []
+            except ValueError:
+                history = []
+        intent = understand_with_gemini(message, history)
+        if intent:
+            action, query = intent["intent"], intent["query"]
+            if action == "greeting":
+                message_lower = "hello"
+            elif action == "help":
+                message_lower = "help"
+            elif action == "first_time":
+                message_lower = "first time reader"
+            elif action == "loans":
+                message_lower = "my loans"
+            elif action == "reservations":
+                message_lower = "my reservations"
+            elif action == "study_help":
+                message_lower = "study help"
+            elif action == "search":
+                books = chatbot.search_books(query)
+                if not books:
+                    return {"type": "text", "content": f"No catalogue matches found for “{query}”. Try another title, author, or topic."}
+                return {"type": "search_results", "content": f"Here are the catalogue matches for **{query}**:", "books": [_chatbot_book_card(b) for b in books[:10]]}
+            elif action == "recommend":
+                books = chatbot.search_books(query) if query else chatbot.recommend_books(student_id)
+                if not books and query:
+                    books = chatbot.recommend_books(student_id)
+                if not books:
+                    return {"type": "text", "content": "I couldn't find suitable titles in the current catalogue yet."}
+                intro = f"Here are some catalogue recommendations related to **{query}**:" if query else "Here are some recommendations based on the current catalogue and your borrowing history:"
+                return {"type": "recommendations", "content": intro, "books": [_chatbot_book_card(b) for b in books[:8]]}
+            elif action == "details":
+                book, matches = _unique_book_match(chatbot, query)
+                if not book and matches:
+                    return {"type": "search_results", "content": f"I found a few possible matches for **{query}**. Which one did you mean?", "books": [_chatbot_book_card(b) for b in matches]}
+                if not book:
+                    return {"type": "text", "content": f"I couldn't find **{query}** in the library catalogue."}
+                details = chatbot.get_book_details(book.id)
+                status = "Available" if details["is_available"] else "Currently unavailable"
+                return {"type": "book_details", "content": f"**{details['title']}** by {details['author']}\\n\\n**Category:** {details['category'] or 'General'}\\n**Availability:** {status} ({details['available_quantity']} of {details['total_quantity']} copies)\\n**Description:** {details['description'] or 'No description recorded.'}", "book": details}
+            elif action == "reserve":
+                if not query:
+                    return {"type": "text", "content": "Which book would you like to reserve? Please tell me its title or author."}
+                book, matches = _unique_book_match(chatbot, query)
+                if not book and matches:
+                    return {"type": "search_results", "content": f"I found multiple possible matches for **{query}**. Choose the exact title first.", "books": [_chatbot_book_card(b) for b in matches]}
+                if not book:
+                    return {"type": "text", "content": f"I couldn't find **{query}** in the catalogue, so I haven't placed a reservation."}
+                result = chatbot.reserve_book(book.id, student_id)
+                return {"type": "text", "content": result["message"]}
+            elif action == "cancel":
+                reservation_id = int(query) if query.isdigit() else None
+                if not reservation_id:
+                    return {"type": "text", "content": "Please provide the reservation ID you want to cancel. You can find it in My reservations."}
+                result = chatbot.cancel_reservation(reservation_id, student_id)
+                return {"type": "text", "content": result["message"]}
+            elif action == "other":
+                return {"type": "text", "content": "I'm LIBRIX Assistant. I can help with finding books, recommendations, availability, your loans, and reservations. What would you like to explore in the library?"}
 
         # Content filter - only allow library/study related questions
         if not is_library_related(message_lower, False):
