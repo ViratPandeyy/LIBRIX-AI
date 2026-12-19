@@ -44,6 +44,19 @@
 <a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student" title="Student home"><span class="nav-icon" aria-hidden="true">⌂</span> <span>Student home</span></a>
 {% endif %}
 
+{# AI Assistant in sidebar - for all roles #}
+<div class="nav-label">AI ASSISTANT</div>
+<a class="nav-link" href="#" id="sidebarChatbotToggle" title="LIBRIX AI Assistant" aria-label="Open LIBRIX AI Assistant">
+  <span class="nav-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+      <circle cx="12" cy="12" r="10"></circle>
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+      <line x1="12" y1="17" x2="12.01" y2="17"></line>
+    </svg>
+  </span>
+  <span>AI Assistant</span>
+</a>
+
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
 </aside>
 <button class="mobile-nav-backdrop" id="mobileNavBackdrop" type="button" aria-label="Close navigation"></button><main class="main-area"><header class="topbar"><button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span></span><span></span><span></span></button><div class="topbar-heading"><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span>{% if notifications %}<span class="notification-dot"></span>{% endif %}</button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">Workspace</span></div>{% if notifications %}<div class="notification-items">{% for item in notifications %}<a class="notification-item" href="{{ item.href }}"><span class="notification-item-dot {{ item.kind }}"></span><span><b>{{ item.title }}</b><small>{{ item.detail }}</small></span></a>{% endfor %}</div>{% else %}<div class="notification-empty"><span class="notification-empty-icon">✓</span><b>You’re all caught up</b><small>No overdue loans or pending reservations need your attention.</small></div>{% endif %}<a href="/librarian/circulation" class="notification-link">Open circulation <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
@@ -189,4 +202,34 @@
 </script>
 
 {% block scripts %}{% endblock %}
+
+{# Include chatbot widget #}
+{% include "partials/chatbot.html" %}
+
+<script>
+(function() {
+  // Sidebar chatbot toggle
+  const sidebarToggle = document.getElementById('sidebarChatbotToggle');
+  const chatbotToggle = document.getElementById('chatbotToggle');
+
+  if (sidebarToggle && chatbotToggle) {
+    sidebarToggle.addEventListener('click', function(e) {
+      e.preventDefault();
+      chatbotToggle.click();
+      // Close mobile sidebar if open
+      const shell = document.querySelector('.app-shell');
+      if (shell && shell.classList.contains('mobile-nav-open')) {
+        shell.classList.remove('mobile-nav-open');
+        const mobileToggle = document.getElementById('mobileMenuToggle');
+        if (mobileToggle) {
+          mobileToggle.setAttribute('aria-expanded', 'false');
+          mobileToggle.setAttribute('aria-label', 'Open navigation');
+        }
+        const backdrop = document.getElementById('mobileNavBackdrop');
+        if (backdrop) backdrop.click();
+      }
+    });
+  }
+})();
+</script>
 </body></html>

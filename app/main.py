@@ -17,6 +17,7 @@ from .models import Book, BookLocation, Shelf, User, Loan, Reservation
 from .security import hash_password, verify_password
 from .isbn_utils import isbn_variants
 from .circulation import router as circulation_router
+from .chatbot import process_chatbot_message
 
 load_dotenv(); BASE_DIR=Path(__file__).resolve().parent.parent
 Base.metadata.create_all(bind=engine)
@@ -337,5 +338,18 @@ def export_excel(db:Session=Depends(get_db),user:User=Depends(require_roles("adm
         letter=col[0].column_letter;ws.column_dimensions[letter].width=min(max(max(len(str(c.value or "")) for c in col)+2,12),42)
     out=io.BytesIO();wb.save(out);out.seek(0)
     return StreamingResponse(out,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",headers={"Content-Disposition":'attachment; filename="LIBRIX_Catalogue.xlsx"'})
+@app.post("/api/chatbot")
+async def chatbot_endpoint(request: Request, message: str = Form(...), user: User = Depends(require_roles("student"))):
+    """Process chatbot message and return response"""
+    response = process_chatbot_message(message, user.id)
+    return response
+
+
+@app.get("/api/chatbot/history")
+def chatbot_history(user: User = Depends(require_roles("student"))):
+    """Get chatbot conversation history (placeholder for future implementation)"""
+    return {"messages": []}
+
+
 @app.get("/health")
 def health():return {"status":"ok","app":"LIBRIX AI","phase":5,"inventory_model":"isbn_quantity"}
