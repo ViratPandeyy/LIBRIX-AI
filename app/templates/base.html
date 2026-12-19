@@ -42,6 +42,7 @@
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
 {% else %}
 <a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student" title="Student home"><span class="nav-icon" aria-hidden="true">⌂</span> <span>Student home</span></a>
+<a class="nav-link {% if request.url.path.startswith('/student/assistant') %}active{% endif %}" href="/student/assistant" title="AI Assistant"><span class="nav-icon" aria-hidden="true">✦</span> <span>AI Assistant</span></a>
 {% endif %}
 
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
