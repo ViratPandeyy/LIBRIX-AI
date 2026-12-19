@@ -190,6 +190,49 @@ class LibrixChatbot:
         return {"success": True, "message": "Reservation cancelled successfully"}
 
 
+def is_library_related(message: str, has_history: bool = False) -> bool:
+    """Check if message is related to library, books, or studies"""
+    lower = message.lower().strip()
+
+    # Always allow greetings and help
+    greeting_keywords = [
+        'hello', 'hi ', 'hey', 'greetings', 'namaste', 'help', 'what can you do',
+        'commands', 'features', 'how does this work', 'who are you', 'start'
+    ]
+    if any(kw in lower for kw in greeting_keywords):
+        return True
+
+    # Allow short follow-up messages if there's conversation history
+    if has_history and len(lower) < 50:
+        return True
+
+    # Library/book related keywords
+    library_keywords = [
+        'book', 'books', 'novel', 'read', 'reading', 'author', 'title', 'isbn',
+        'library', 'librarian', 'recommend', 'recommendation', 'suggest', 'suggestion',
+        'borrow', 'loan', 'reserve', 'reservation', 'available', 'availability',
+        'fiction', 'non-fiction', 'nonfiction', 'genre', 'mystery', 'fantasy', 'romance',
+        'sci-fi', 'science fiction', 'biography', 'history', 'textbook', 'study',
+        'research', 'project', 'assignment', 'homework', 'paper', 'essay',
+        'find', 'search', 'look for', 'show me', 'tell me about', 'details',
+        'first time', 'beginner', 'new reader', 'what should i read',
+        'my loans', 'my books', 'my reservations', 'cancel',
+        'chapter', 'pages', 'publish', 'publisher', 'edition', 'series',
+        'study', 'studying', 'learn', 'learning', 'course', 'class', 'subject',
+        'math', 'mathematics', 'science', 'physics', 'chemistry', 'biology',
+        'english', 'literature', 'writing', 'grammar', 'language',
+        'history', 'geography', 'economics', 'psychology', 'philosophy',
+        'computer', 'programming', 'coding', 'software', 'technology',
+        'business', 'management', 'marketing', 'finance', 'accounting',
+        'law', 'medicine', 'health', 'nursing', 'engineering',
+        'exam', 'test', 'quiz', 'assignment', 'project', 'thesis', 'dissertation',
+        'reference', 'source', 'cite', 'citation', 'bibliography',
+        'summary', 'review', 'analysis', 'theme', 'character', 'plot'
+    ]
+
+    return any(keyword in lower for keyword in library_keywords)
+
+
 def process_chatbot_message(message: str, student_id: int) -> dict:
     """Process a chatbot message and return a response"""
     db = SessionLocal()
@@ -197,25 +240,39 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
         chatbot = LibrixChatbot(db)
         message_lower = message.lower().strip()
 
+        # Content filter - only allow library/study related questions
+        if not is_library_related(message_lower, False):
+            return {
+                "type": "text",
+                "content": "I'm **LIBRIX Assistant**, your library research companion. I can only help with library and study-related questions.\n\n**What I can help with:**\n• 🔍 Finding books by title, author, subject, or ISBN\n• 💡 Personalized book recommendations\n• 📖 Great reads for first-time readers\n• 📚 Checking your loans and reservations\n• 📌 Reserving books\n• 🎓 Study help — finding books for assignments, research, or learning\n\nPlease ask me something about books, the library, or your studies!"
+            }
+
         # Greeting
         if any(greeting in message_lower for greeting in ["hello", "hi ", "hey", "greetings", "namaste"]):
             return {
                 "type": "text",
-                "content": "Hello! 👋 I'm your LIBRIX library assistant. I can help you:\n\n• **Search for books** by title, author, ISBN, or subject\n• **Get personalized recommendations** based on your reading history\n• **Check book availability** and reserve books\n• **View your current loans and reservations**\n\nWhat would you like to do today?"
+                "content": "Hello! 👋 I'm **LIBRIX Assistant**, your dedicated library research companion. I'm here to help you discover books, find resources for your studies, and manage your library account.\n\n**What I can help with:**\n• 🔍 **Find books** by title, author, subject, or ISBN\n• 💡 **Get personalized recommendations** based on your reading history\n• 📖 **Discover great reads** for first-time readers\n• 📚 **Check availability** and reserve books\n• 📋 **View your loans** and reservations\n• 🎓 **Study help** — find books for assignments, research, or learning\n\n*Just ask me naturally — \"Find books about World War II\" or \"Recommend a mystery novel\" or \"I need books for my history project.\"*"
             }
 
         # Help/what can you do
         if any(phrase in message_lower for phrase in ["help", "what can you do", "commands", "features"]):
             return {
                 "type": "text",
-                "content": "I'm here to help you with the library! Here's what I can do:\n\n📚 **Search Books**: \"Find books by Mahatma Gandhi\" or \"Show me mystery novels\"\n🔍 **Book Details**: \"Tell me about book ID 5\" or \"Is 'The Great Gatsby' available?\"\n💡 **Recommendations**: \"Recommend me a book\" or \"What should I read next?\"\n📖 **First-time Readers**: \"I'm new here, what should I read?\"\n📋 **My Account**: \"Show my loans\" or \"Show my reservations\"\n📌 **Reserve Books**: \"Reserve book ID 3\" or \"Reserve The Alchemist\"\n❌ **Cancel Reservation**: \"Cancel reservation ID 2\"\n\nJust type naturally - I understand conversational language!"
+                "content": "I'm **LIBRIX Assistant**, your library research companion! Here's what I can do:\n\n📚 **Search Books**: \"Find books by Mahatma Gandhi\" or \"Show me mystery novels\"\n🔍 **Book Details**: \"Tell me about book ID 5\" or \"Is 'The Great Gatsby' available?\"\n💡 **Recommendations**: \"Recommend me a book\" or \"What should I read next?\"\n📖 **First-time Readers**: \"I'm new here, what should I read?\"\n📋 **My Account**: \"Show my loans\" or \"Show my reservations\"\n📌 **Reserve Books**: \"Reserve book ID 3\" or \"Reserve The Alchemist\"\n❌ **Cancel Reservation**: \"Cancel reservation ID 2\"\n🎓 **Study Help**: \"I need books for my biology project\" or \"Books for learning Python\"\n\n*Just type naturally — I understand conversational language!*"
+            }
+
+        # Study help
+        if any(phrase in message_lower for phrase in ["help with studies", "study help", "books for study", "books for assignment", "books for project", "books for research", "learning", "exam prep"]):
+            return {
+                "type": "text",
+                "content": "I'd be happy to help you find books for your studies! 🎓\n\n**Tell me:**\n• What subject or topic? (e.g., *World War II*, *Python programming*, *Organic chemistry*)\n• What level? (beginner, intermediate, advanced)\n• Any specific type? (textbook, reference, biography, overview)\n\n*Example: \"I need beginner books on Python for my CS101 class\" or \"Books about the French Revolution for my history essay\"*"
             }
 
         # Show my loans
         if any(phrase in message_lower for phrase in ["my loans", "my borrowed", "books i have", "current loans", "what i borrowed"]):
             loans = chatbot.get_student_loans(student_id)
             if not loans:
-                return {"type": "text", "content": "You don't have any active loans at the moment."}
+                return {"type": "text", "content": "📚 **Your Active Loans**\n\nYou don't have any active loans at the moment. Ready to borrow something new?"}
 
             loan_list = "\n".join([
                 f"• **{loan.book.title}** by {loan.book.author} (Due: {loan.due_at.strftime('%d %b %Y') if loan.due_at else 'N/A'})"
@@ -227,10 +284,10 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
         if any(phrase in message_lower for phrase in ["my reservations", "my reserves", "pending reservations", "what i reserved"]):
             reservations = chatbot.get_student_reservations(student_id)
             if not reservations:
-                return {"type": "text", "content": "You don't have any reservations at the moment."}
+                return {"type": "text", "content": "📋 **Your Reservations**\n\nYou don't have any reservations at the moment."}
 
             res_list = "\n".join([
-                f"• **{r.book.title}** by {r.book.author} - *{r.status}* ({r.created_at.strftime('%d %b %Y') if r.created_at else ''})"
+                f"• **{r.book.title}** by {r.book.author} — *{r.status}* ({r.created_at.strftime('%d %b %Y') if r.created_at else ''})"
                 for r in reservations
             ])
             return {"type": "text", "content": f"📋 **Your Reservations:**\n\n{res_list}"}
@@ -239,10 +296,10 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
         if any(phrase in message_lower for phrase in ["first time", "new reader", "beginner", "just started", "new here", "first book"]):
             books = chatbot.get_first_time_recommendations()
             if not books:
-                return {"type": "text", "content": "No books available at the moment."}
+                return {"type": "text", "content": "🌟 **Great picks for first-time readers**\n\nNo books available at the moment."}
 
             book_list = "\n".join([
-                f"• **{b.title}** by {b.author} ({b.category or 'General'}) - {b.available_quantity} available"
+                f"• **{b.title}** by {b.author} ({b.category or 'General'}) — {b.available_quantity} available"
                 for b in books[:8]
             ])
             return {
@@ -255,10 +312,10 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
         if any(phrase in message_lower for phrase in ["recommend", "suggest", "what should i read", "what to read", "book suggestion", "good book"]):
             books = chatbot.recommend_books(student_id)
             if not books:
-                return {"type": "text", "content": "No recommendations available at the moment. Try browsing the catalogue!"}
+                return {"type": "text", "content": "💡 **Personalized Recommendations**\n\nNo recommendations available at the moment. Try browsing the catalogue!"}
 
             book_list = "\n".join([
-                f"• **{b.title}** by {b.author} ({b.category or 'General'}) - {b.available_quantity} available"
+                f"• **{b.title}** by {b.author} ({b.category or 'General'}) — {b.available_quantity} available"
                 for b in books[:8]
             ])
             return {
@@ -279,10 +336,10 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
             if query:
                 books = chatbot.search_books(query)
                 if not books:
-                    return {"type": "text", "content": f"No books found for '{query}'. Try a different search term!"}
+                    return {"type": "text", "content": f"🔍 **Search results for '{query}'**\n\nNo books found. Try a different search term!"}
 
                 book_list = "\n".join([
-                    f"• **{b.title}** by {b.author} ({b.category or 'General'}) - {b.available_quantity} available"
+                    f"• **{b.title}** by {b.author} ({b.category or 'General'}) — {b.available_quantity} available"
                     for b in books[:10]
                 ])
                 return {
@@ -304,9 +361,9 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
             if book_id:
                 details = chatbot.get_book_details(book_id)
                 if "error" in details:
-                    return {"type": "text", "content": "Book not found."}
+                    return {"type": "text", "content": "📖 **Book Details**\n\nBook not found."}
 
-                status = "✅ Available" if details["is_available"] else "❌ On Loan"
+                status = "✅ **Available**" if details["is_available"] else "❌ **On Loan**"
                 return {
                     "type": "book_details",
                     "content": f"📖 **{details['title']}** by {details['author']}\n\n"
@@ -330,7 +387,7 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
                             if books:
                                 details = chatbot.get_book_details(books[0].id)
                                 if "error" not in details:
-                                    status = "✅ Available" if details["is_available"] else "❌ On Loan"
+                                    status = "✅ **Available**" if details["is_available"] else "❌ **On Loan**"
                                     return {
                                         "type": "book_details",
                                         "content": f"📖 **{details['title']}** by {details['author']}\n\n"
@@ -355,7 +412,7 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
                 result = chatbot.reserve_book(book_id, student_id)
                 return {"type": "text", "content": result["message"]}
             else:
-                return {"type": "text", "content": "Please specify which book to reserve. You can say 'Reserve book ID 5' or tell me the book title."}
+                return {"type": "text", "content": "📌 **Reserve a Book**\n\nPlease specify which book to reserve. You can say:\n• \"Reserve book ID 5\"\n• \"Reserve The Alchemist\"\n\nOr browse books first, then ask me to reserve one!"}
 
         # Cancel reservation
         if any(phrase in message_lower for phrase in ["cancel reservation", "cancel reserve", "remove reservation"]):
@@ -370,13 +427,13 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
                 result = chatbot.cancel_reservation(res_id, student_id)
                 return {"type": "text", "content": result["message"]}
             else:
-                return {"type": "text", "content": "Please specify the reservation ID to cancel. Example: 'Cancel reservation 3'"}
+                return {"type": "text", "content": "❌ **Cancel Reservation**\n\nPlease specify the reservation ID to cancel. Example: \"Cancel reservation 3\""}
 
         # Default fallback - try searching
         books = chatbot.search_books(message)
         if books:
             book_list = "\n".join([
-                f"• **{b.title}** by {b.author} ({b.category or 'General'}) - {b.available_quantity} available"
+                f"• **{b.title}** by {b.author} ({b.category or 'General'}) — {b.available_quantity} available"
                 for b in books[:5]
             ])
             return {
@@ -385,10 +442,10 @@ def process_chatbot_message(message: str, student_id: int) -> dict:
                 "books": [{"id": b.id, "title": b.title, "author": b.author, "category": b.category, "available": b.available_quantity, "cover_url": b.cover_url} for b in books[:5]]
             }
 
-        # Completely unknown
+        # Completely unknown - but library related
         return {
             "type": "text",
-            "content": "I'm not sure I understand. You can ask me things like:\n\n• \"Recommend me a book\"\n• \"Find books about history\"\n• \"Is 'To Kill a Mockingbird' available?\"\n• \"Show my loans\"\n• \"Reserve book ID 3\"\n• \"I'm a first-time reader\"\n\nType **help** for more options!"
+            "content": "I'm not sure I understand. You can ask me things like:\n\n• \"Recommend me a book\"\n• \"Find books about history\"\n• \"Is 'To Kill a Mockingbird' available?\"\n• \"Show my loans\"\n• \"Reserve book ID 3\"\n• \"I'm a first-time reader\"\n• \"I need books for my biology project\"\n\nType **help** for more options!"
         }
 
     finally:

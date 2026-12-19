@@ -1,0 +1,988 @@
+{% extends "base.html" %}
+{% block title %}LIBRIX Assistant · LIBRIX AI{% endblock %}
+{% block content %}
+<div class="student-chatbot-page">
+  <div class="chatbot-header-bar">
+    <div class="chatbot-header-info">
+      <div class="chatbot-header-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="28" height="28">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
+      <div>
+        <h1>LIBRIX Assistant</h1>
+        <p class="chatbot-subtitle">Your library research companion</p>
+      </div>
+    </div>
+    <a href="/student" class="chatbot-back-link" aria-label="Back to student portal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+        <line x1="19" y1="12" x2="5" y2="12"></line>
+        <polyline points="12 19 5 12 12 5"></polyline>
+      </svg>
+      <span>Back to Library</span>
+    </a>
+  </div>
+
+  <div class="chatbot-main" id="chatbotMain" role="main">
+    <div class="chatbot-messages" id="chatbotMessages" role="log" aria-live="polite" aria-atomic="false">
+      {# Welcome message #}
+      <div class="chatbot-message bot" data-message-id="welcome">
+        <div class="chatbot-message-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </div>
+        <div class="chatbot-message-content">
+          <div class="chatbot-message-text">
+            Hello! 👋 I'm <strong>LIBRIX Assistant</strong>, your dedicated library research companion. I'm here to help you discover books, find resources for your studies, and manage your library account.
+            <br><br>
+            <strong>What I can help with:</strong>
+            <ul class="chatbot-welcome-list">
+              <li>🔍 <strong>Find books</strong> by title, author, subject, or ISBN</li>
+              <li>💡 <strong>Get personalized recommendations</strong> based on your reading history</li>
+              <li>📖 <strong>Discover great reads</strong> for first-time readers</li>
+              <li>📚 <strong>Check availability</strong> and reserve books</li>
+              <li>📋 <strong>View your loans</strong> and reservations</li>
+              <li>🎓 <strong>Study help</strong> — find books for assignments, research, or learning</li>
+            </ul>
+            <em>Just ask me naturally — "Find books about World War II" or "Recommend a mystery novel" or "I need books for my history project."</em>
+          </div>
+          <div class="chatbot-message-time">Just now</div>
+        </div>
+      </div>
+
+      {# Quick action chips #}
+      <div class="chatbot-quick-actions" id="chatbotQuickActions">
+        <button class="chatbot-quick-btn" data-action="recommend" type="button">💡 Recommend a book</button>
+        <button class="chatbot-quick-btn" data-action="first_time" type="button">📖 First-time reader picks</button>
+        <button class="chatbot-quick-btn" data-action="study_help" type="button">🎓 Help with studies</button>
+        <button class="chatbot-quick-btn" data-action="my_loans" type="button">📚 My loans</button>
+        <button class="chatbot-quick-btn" data-action="my_reservations" type="button">📋 My reservations</button>
+      </div>
+    </div>
+
+    <div class="chatbot-input-area">
+      <form class="chatbot-form" id="chatbotForm" action="/api/chatbot" method="post">
+        <div class="chatbot-input-wrapper">
+          <input
+            type="text"
+            name="message"
+            id="chatbotInput"
+            class="chatbot-input"
+            placeholder="Ask about books, research, studies, or your library account..."
+            autocomplete="off"
+            aria-label="Type your message"
+            required
+          >
+          <button type="submit" class="chatbot-send-btn" id="chatbotSend" aria-label="Send message">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </form>
+      <p class="chatbot-hint">Press <kbd>Enter</kbd> to send • Type "help" for commands • Library & study questions only</p>
+    </div>
+  </div>
+</div>
+
+{# Chatbot Styles #}
+<style>
+/* =========================================================
+   LIBRIX Student Chatbot Page
+   Full-page dedicated chatbot for students
+   ========================================================= */
+
+.student-chatbot-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 76px);
+  max-height: calc(100vh - 76px);
+  background: var(--bg);
+}
+
+.chatbot-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.chatbot-header-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.chatbot-header-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(135deg, var(--primary), #1d4ed8);
+  border-radius: 12px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.chatbot-header-info h1 {
+  margin: 0;
+  font: 700 20px var(--font-heading);
+  color: var(--ink);
+}
+
+.chatbot-subtitle {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chatbot-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: 600 13px var(--font-body);
+  text-decoration: none;
+  transition: all 0.18s ease;
+}
+
+.chatbot-back-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--primary);
+  transform: translateX(-2px);
+}
+
+.chatbot-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Messages Area */
+.chatbot-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scroll-behavior: smooth;
+}
+
+/* Message Bubbles */
+.chatbot-message {
+  display: flex;
+  gap: 12px;
+  max-width: 85%;
+  animation: chatbotMessageIn 0.3s ease both;
+}
+
+@keyframes chatbotMessageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chatbot-message.bot { align-self: flex-start; }
+.chatbot-message.user { align-self: flex-end; flex-direction: row-reverse; }
+
+.chatbot-message-avatar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--primary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.chatbot-message.user .chatbot-message-avatar {
+  background: linear-gradient(135deg, var(--primary), #1d4ed8);
+  color: #fff;
+}
+
+.chatbot-message-content { max-width: 100%; }
+
+.chatbot-message-text {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 18px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.chatbot-message.user .chatbot-message-text {
+  background: linear-gradient(135deg, var(--primary), #1d4ed8);
+  color: #fff;
+  border-color: transparent;
+  border-bottom-right-radius: 6px;
+}
+
+.chatbot-message.bot .chatbot-message-text {
+  border-bottom-left-radius: 6px;
+}
+
+/* Markdown rendering */
+.chatbot-message-text strong { font-weight: 700; color: inherit; }
+.chatbot-message-text em { font-style: italic; color: inherit; }
+.chatbot-message-text b { font-weight: 700; color: inherit; }
+.chatbot-message-text i { font-style: italic; color: inherit; }
+.chatbot-message-text code {
+  font-family: var(--font-data);
+  background: var(--bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.chatbot-message-text pre {
+  background: #1e293b;
+  color: #e2e8f0;
+  padding: 12px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.chatbot-message-text pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.chatbot-message-text ul {
+  margin: 10px 0 0 0;
+  padding-left: 22px;
+}
+.chatbot-message-text li {
+  margin: 6px 0;
+  line-height: 1.6;
+}
+.chatbot-message-text p {
+  margin: 8px 0;
+}
+.chatbot-message-text p:first-child { margin-top: 0; }
+.chatbot-message-text p:last-child { margin-bottom: 0; }
+
+.chatbot-message-time {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 8px;
+  text-align: right;
+}
+
+.chatbot-message.user .chatbot-message-time { text-align: left; }
+
+/* Welcome List */
+.chatbot-welcome-list {
+  margin: 10px 0 0 0 !important;
+  padding-left: 22px;
+}
+.chatbot-welcome-list li { margin: 8px 0; font-size: 13px; }
+
+/* Quick Action Chips */
+.chatbot-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 24px 16px;
+}
+
+.chatbot-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  font: 500 13px var(--font-body);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.chatbot-quick-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(11, 30, 61, 0.08);
+}
+
+.chatbot-quick-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Input Area */
+.chatbot-input-area {
+  padding: 20px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.chatbot-form { display: flex; flex-direction: column; gap: 10px; }
+
+.chatbot-input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chatbot-input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px var(--font-body);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.chatbot-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.chatbot-input::placeholder { color: var(--muted); }
+
+.chatbot-send-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: linear-gradient(135deg, var(--primary), #1d4ed8);
+  border: none;
+  border-radius: 14px;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  flex-shrink: 0;
+}
+
+.chatbot-send-btn:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.4);
+}
+
+.chatbot-send-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chatbot-send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.chatbot-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.chatbot-hint kbd {
+  font-family: var(--font-data);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+/* Book result cards */
+.chatbot-book-results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.chatbot-book-card {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  transition: all 0.18s ease;
+}
+
+.chatbot-book-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgba(11, 30, 61, 0.08);
+  transform: translateY(-2px);
+}
+
+.chatbot-book-cover {
+  width: 60px;
+  height: 84px;
+  min-width: 60px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--bg);
+}
+
+.chatbot-book-cover-placeholder {
+  width: 60px;
+  height: 84px;
+  min-width: 60px;
+  border-radius: 8px;
+  background: linear-gradient(145deg, var(--primary), #1d4ed8);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  font-size: 8px;
+  letter-spacing: 0.5px;
+}
+
+.chatbot-book-cover-placeholder b { font: 700 26px var(--font-heading); line-height: 1; }
+.chatbot-book-cover-placeholder small { font-size: 6px; letter-spacing: 0.5px; opacity: 0.8; }
+
+.chatbot-book-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+
+.chatbot-book-title {
+  font: 600 14px var(--font-heading);
+  color: var(--ink);
+  margin: 0 0 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chatbot-book-author { font: 12px var(--font-body); color: var(--muted); margin: 0 0 8px; }
+
+.chatbot-book-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; }
+
+.chatbot-book-category {
+  background: var(--accent-soft);
+  color: var(--primary);
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.chatbot-book-availability { display: flex; align-items: center; gap: 4px; }
+.chatbot-book-availability.available { color: var(--green); }
+.chatbot-book-availability.unavailable { color: var(--muted); }
+
+.chatbot-book-actions { display: flex; flex-direction: column; gap: 8px; min-width: 100px; }
+
+.chatbot-book-btn {
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 12px var(--font-heading);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: center;
+}
+
+.chatbot-book-btn.primary {
+  background: linear-gradient(135deg, var(--primary), #1d4ed8);
+  border-color: transparent;
+  color: #fff;
+}
+
+.chatbot-book-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--primary);
+}
+
+.chatbot-book-btn.primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
+
+.chatbot-book-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Typing indicator */
+.chatbot-typing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.chatbot-typing-dots { display: flex; gap: 4px; }
+.chatbot-typing-dots span {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--primary);
+  animation: chatbotTyping 1.4s ease-in-out infinite both;
+}
+.chatbot-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.chatbot-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes chatbotTyping {
+  0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+/* Error message */
+.chatbot-message.error .chatbot-message-text {
+  background: #fff0f0; border-color: #ffcccc; color: #b63f3f;
+}
+html[data-theme="dark"] .chatbot-message.error .chatbot-message-text {
+  background: #3c1e1e; border-color: #5c2a2a; color: #f8a0a0;
+}
+
+/* Scrollbar */
+.chatbot-messages::-webkit-scrollbar { width: 8px; }
+.chatbot-messages::-webkit-scrollbar-track { background: transparent; }
+.chatbot-messages::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+.chatbot-messages::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* Dark theme */
+html[data-theme="dark"] .chatbot-header-bar,
+html[data-theme="dark"] .chatbot-input-area,
+html[data-theme="dark"] .chatbot-back-link,
+html[data-theme="dark"] .chatbot-quick-btn,
+html[data-theme="dark"] .chatbot-book-card,
+html[data-theme="dark"] .chatbot-book-btn,
+html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+html[data-theme="dark"] .chatbot-message-text { background: var(--surface-raised); }
+html[data-theme="dark"] .chatbot-quick-btn:hover,
+html[data-theme="dark"] .chatbot-book-card:hover,
+html[data-theme="dark"] .chatbot-book-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* Responsive */
+@media (max-width: 700px) {
+  .student-chatbot-page { height: calc(100vh - 61px); max-height: calc(100vh - 61px); }
+  .chatbot-header-bar { padding: 14px 16px; }
+  .chatbot-header-info h1 { font-size: 18px; }
+  .chatbot-back-link span { display: none; }
+  .chatbot-back-link { padding: 10px; }
+  .chatbot-messages { padding: 16px; gap: 14px; }
+  .chatbot-message { max-width: 90%; }
+  .chatbot-input-area { padding: 16px; }
+  .chatbot-quick-actions { padding: 0 16px 12px; }
+  .chatbot-quick-btn { padding: 8px 14px; font-size: 12px; }
+}
+</style>
+
+{# Chatbot JavaScript #}
+<script>
+(function() {
+  'use strict';
+
+  // Chatbot state
+  const state = {
+    isLoading: false,
+    messageId: 1,
+    conversationHistory: []
+  };
+
+  // DOM elements
+  const elements = {};
+
+  function initElements() {
+    elements.messages = document.getElementById('chatbotMessages');
+    elements.form = document.getElementById('chatbotForm');
+    elements.input = document.getElementById('chatbotInput');
+    elements.send = document.getElementById('chatbotSend');
+    elements.quickActions = document.getElementById('chatbotQuickActions');
+  }
+
+  function init() {
+    initElements();
+    if (!elements.form) return;
+    bindEvents();
+    loadHistory();
+    scrollToBottom();
+  }
+
+  function bindEvents() {
+    elements.form.addEventListener('submit', handleSubmit);
+    elements.quickActions.addEventListener('click', handleQuickAction);
+    elements.messages.addEventListener('click', handleBookAction);
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        elements.input.focus();
+      }
+    });
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const message = elements.input.value.trim();
+    if (!message || state.isLoading) return;
+
+    // Content filter - check if question is library/study related
+    if (!isLibraryRelated(message)) {
+      addErrorMessage(
+        "I'm here to help with library and study questions only. " +
+        "I can assist with finding books, recommendations, research help, your loans, and reservations. " +
+        "Please ask me something related to the library or your studies!"
+      );
+      return;
+    }
+
+    addMessage(message, 'user');
+    elements.input.value = '';
+    elements.send.disabled = true;
+    state.isLoading = true;
+    showTypingIndicator();
+
+    try {
+      const response = await fetch('/api/chatbot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ message })
+      });
+      const data = await response.json();
+      hideTypingIndicator();
+      if (data) addBotResponse(data);
+      else addErrorMessage("Sorry, I didn't get a response. Please try again.");
+    } catch (error) {
+      console.error('Chatbot error:', error);
+      hideTypingIndicator();
+      addErrorMessage('Connection error. Please check your network and try again.');
+    } finally {
+      state.isLoading = false;
+      elements.send.disabled = false;
+      elements.input.focus();
+    }
+  }
+
+  // Content filter - only allow library/study related questions
+  function isLibraryRelated(message) {
+    const lower = message.toLowerCase();
+
+    // Library/book related keywords
+    const libraryKeywords = [
+      'book', 'books', 'novel', 'read', 'reading', 'author', 'title', 'isbn',
+      'library', 'librarian', 'recommend', 'recommendation', 'suggest', 'suggestion',
+      'borrow', 'loan', 'reserve', 'reservation', 'available', 'availability',
+      'fiction', 'non-fiction', 'nonfiction', 'genre', 'mystery', 'fantasy', 'romance',
+      'sci-fi', 'science fiction', 'biography', 'history', 'textbook', 'study',
+      'research', 'project', 'assignment', 'homework', 'paper', 'essay',
+      'find', 'search', 'look for', 'show me', 'tell me about', 'details',
+      'first time', 'beginner', 'new reader', 'what should i read',
+      'my loans', 'my books', 'my reservations', 'cancel',
+      'chapter', 'pages', 'publish', 'publisher', 'edition', 'series'
+    ];
+
+    // Study/academic keywords
+    const studyKeywords = [
+      'study', 'studying', 'learn', 'learning', 'course', 'class', 'subject',
+      'math', 'mathematics', 'science', 'physics', 'chemistry', 'biology',
+      'english', 'literature', 'writing', 'grammar', 'language',
+      'history', 'geography', 'economics', 'psychology', 'philosophy',
+      'computer', 'programming', 'coding', 'software', 'technology',
+      'business', 'management', 'marketing', 'finance', 'accounting',
+      'law', 'medicine', 'health', 'nursing', 'engineering',
+      'exam', 'test', 'quiz', 'assignment', 'project', 'thesis', 'dissertation',
+      'reference', 'source', 'cite', 'citation', 'bibliography'
+    ];
+
+    // Greeting/help keywords (always allowed)
+    const greetingKeywords = [
+      'hello', 'hi', 'hey', 'greetings', 'namaste', 'help', 'what can you do',
+      'commands', 'features', 'how does this work', 'who are you'
+    ];
+
+    // Check all allowed keywords
+    const allKeywords = [...libraryKeywords, ...studyKeywords, ...greetingKeywords];
+
+    // Allow short messages that might be follow-ups
+    if (lower.length < 30 && state.conversationHistory.length > 0) {
+      return true;
+    }
+
+    return allKeywords.some(keyword => lower.includes(keyword));
+  }
+
+  function handleQuickAction(e) {
+    const btn = e.target.closest('.chatbot-quick-btn');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const messages = {
+      recommend: 'Recommend me a book',
+      first_time: 'I\'m a first-time reader, what should I read?',
+      study_help: 'I need books for my studies, can you help?',
+      my_loans: 'Show my loans',
+      my_reservations: 'Show my reservations'
+    };
+    if (messages[action]) {
+      elements.input.value = messages[action];
+      handleSubmit(new Event('submit'));
+    }
+  }
+
+  async function handleBookAction(e) {
+    const btn = e.target.closest('.chatbot-book-btn');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const bookId = btn.dataset.bookId;
+    const bookTitle = btn.dataset.bookTitle;
+    if (action === 'reserve') {
+      btn.disabled = true; btn.textContent = 'Reserving...';
+      try {
+        const response = await fetch('/api/chatbot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ message: `Reserve book ID ${bookId}` })
+        });
+        const data = await response.json();
+        addBotResponse(data);
+      } catch (error) {
+        addErrorMessage('Failed to reserve book. Please try again.');
+      } finally { btn.disabled = false; btn.textContent = 'Reserve'; }
+    } else if (action === 'details') {
+      elements.input.value = `Tell me about book ID ${bookId}`;
+      handleSubmit(new Event('submit'));
+    }
+  }
+
+  function addMessage(content, sender, metadata = {}) {
+    const msgId = 'msg-' + (state.messageId++);
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const div = document.createElement('div');
+    div.className = `chatbot-message ${sender}`;
+    div.dataset.messageId = msgId;
+    div.setAttribute('role', 'listitem');
+
+    const avatarIcon = sender === 'user'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+
+    let contentHtml = renderContent(content, sender);
+    div.innerHTML = `
+      <div class="chatbot-message-avatar" aria-hidden="true">${avatarIcon}</div>
+      <div class="chatbot-message-content">
+        ${contentHtml}
+        <div class="chatbot-message-time">${time}</div>
+      </div>
+    `;
+    elements.messages.appendChild(div);
+    scrollToBottom();
+    saveToHistory({ id: msgId, sender, content, time, metadata });
+    return div;
+  }
+
+  function renderContent(content, sender) {
+    if (typeof content === 'object') {
+      return renderBotResponse(content);
+    }
+    const escaped = escapeHtml(content);
+    const markdown = parseMarkdown(escaped);
+    return `<div class="chatbot-message-text">${markdown}</div>`;
+  }
+
+  function parseMarkdown(text) {
+    // Handle bold **text** and __text__
+    text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/__(.+?)__/g, '<strong>$1</strong>');
+    // Handle italics *text* and _text_ (but not inside words)
+    text = text.replace(/(?<!\w)\*(?!\s)(.+?)(?!\s)\*(?!\w)/g, '<em>$1</em>');
+    text = text.replace(/(?<!\w)_(?!\s)(.+?)(?!\s)_(?!\w)/g, '<em>$1</em>');
+    // Handle newlines
+    text = text.replace(/\n/g, '<br>');
+    return text;
+  }
+
+  function renderBotResponse(data) {
+    if (data.type === 'recommendations' || data.type === 'search_results') {
+      return renderBookResults(data.content, data.books);
+    } else if (data.type === 'book_details') {
+      let html = `<div class="chatbot-message-text">${parseMarkdown(escapeHtml(data.content))}</div>`;
+      if (data.book) html += renderBookCard(data.book, true);
+      return html;
+    } else if (data.type === 'text') {
+      return `<div class="chatbot-message-text">${parseMarkdown(escapeHtml(data.content))}</div>`;
+    }
+    return `<div class="chatbot-message-text">${parseMarkdown(escapeHtml(data.content || ''))}</div>`;
+  }
+
+  function renderBookResults(introText, books) {
+    let html = `<div class="chatbot-message-text">${parseMarkdown(escapeHtml(introText))}</div>`;
+    if (books && books.length > 0) {
+      html += '<div class="chatbot-book-results">';
+      books.forEach(book => { html += renderBookCard(book, false); });
+      html += '</div>';
+    }
+    return html;
+  }
+
+  function renderBookCard(book, showDetails) {
+    const isAvailable = book.available_quantity > 0;
+    const coverHtml = book.cover_url
+      ? `<img src="${escapeHtml(book.cover_url)}" alt="Cover of ${escapeHtml(book.title)}" class="chatbot-book-cover" loading="lazy">`
+      : `<div class="chatbot-book-cover-placeholder" aria-hidden="true"><span>LIBRIX</span><b>${escapeHtml(book.title.charAt(0).toUpperCase())}</b><small>${escapeHtml((book.category || 'GENERAL').substring(0, 8))}</small></div>`;
+    return `
+      <div class="chatbot-book-card" data-book-id="${book.id}">
+        ${coverHtml}
+        <div class="chatbot-book-info">
+          <p class="chatbot-book-title">${escapeHtml(book.title)}</p>
+          <p class="chatbot-book-author">${escapeHtml(book.author)}</p>
+          <div class="chatbot-book-meta">
+            ${book.category ? `<span class="chatbot-book-category">${escapeHtml(book.category)}</span>` : ''}
+            <span class="chatbot-book-availability ${isAvailable ? 'available' : 'unavailable'}">
+              ${isAvailable ? '✓' : '✕'} ${book.available_quantity} available
+            </span>
+          </div>
+        </div>
+        <div class="chatbot-book-actions">
+          <button class="chatbot-book-btn primary" data-action="reserve" data-book-id="${book.id}" data-book-title="${escapeHtml(book.title)}" ${!isAvailable ? 'disabled' : ''}>
+            ${isAvailable ? 'Reserve' : 'Not Available'}
+          </button>
+          <button class="chatbot-book-btn" data-action="details" data-book-id="${book.id}" data-book-title="${escapeHtml(book.title)}">
+            Details
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function addBotResponse(data) {
+    const msgId = 'msg-' + (state.messageId++);
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const div = document.createElement('div');
+    div.className = 'chatbot-message bot';
+    div.dataset.messageId = msgId;
+    let contentHtml = renderBotResponse(data);
+    div.innerHTML = `
+      <div class="chatbot-message-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
+      <div class="chatbot-message-content">
+        ${contentHtml}
+        <div class="chatbot-message-time">${time}</div>
+      </div>
+    `;
+    elements.messages.appendChild(div);
+    scrollToBottom();
+    saveToHistory({ id: msgId, sender: 'bot', content: data, time });
+  }
+
+  function addErrorMessage(message) {
+    const div = document.createElement('div');
+    div.className = 'chatbot-message bot error';
+    div.dataset.messageId = 'msg-' + (state.messageId++);
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    div.innerHTML = `
+      <div class="chatbot-message-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
+      <div class="chatbot-message-content">
+        <div class="chatbot-message-text">${escapeHtml(message)}</div>
+        <div class="chatbot-message-time">${time}</div>
+      </div>
+    `;
+    elements.messages.appendChild(div);
+    scrollToBottom();
+  }
+
+  function showTypingIndicator() {
+    const div = document.createElement('div');
+    div.className = 'chatbot-message bot chatbot-typing-indicator';
+    div.dataset.messageId = 'typing';
+    div.innerHTML = `
+      <div class="chatbot-message-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+      </div>
+      <div class="chatbot-message-content">
+        <div class="chatbot-typing">
+          <span>LIBRIX Assistant is thinking</span>
+          <div class="chatbot-typing-dots"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    `;
+    elements.messages.appendChild(div);
+    scrollToBottom();
+  }
+
+  function hideTypingIndicator() {
+    const typing = elements.messages.querySelector('.chatbot-typing-indicator');
+    if (typing) typing.remove();
+  }
+
+  function scrollToBottom() { elements.messages.scrollTop = elements.messages.scrollHeight; }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  function saveToHistory(message) {
+    state.conversationHistory.push(message);
+    if (state.conversationHistory.length > 50) {
+      state.conversationHistory = state.conversationHistory.slice(-50);
+    }
+    try { sessionStorage.setItem('librixStudentChatbotHistory', JSON.stringify(state.conversationHistory)); } catch (e) {}
+  }
+
+  function loadHistory() {
+    try {
+      const saved = sessionStorage.getItem('librixStudentChatbotHistory');
+      if (saved) {
+        state.conversationHistory = JSON.parse(saved);
+        state.conversationHistory.forEach(msg => {
+          if (msg.id !== 'welcome' && !elements.messages.querySelector(`[data-message-id="${msg.id}"]`)) {
+            if (msg.sender === 'user') addMessage(msg.content, 'user');
+            else if (msg.sender === 'bot') addBotResponse(msg.content);
+          }
+        });
+      }
+    } catch (e) {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else { init(); }
+})();
+</script>
+{% endblock %}

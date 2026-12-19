@@ -4,4 +4,74 @@
 <form class="search-bar student-search" method="get" action="/student"><span>⌕</span><input name="q" value="{{ q }}" placeholder="Search by title, author, ISBN or subject..."><button class="btn btn-primary">Search books</button>{% if q %}<a class="clear-link" href="/student">Clear</a>{% endif %}</form>
 <div class="panel"><div class="panel-head"><div><h2>Library catalogue <span class="count-pill">{{ books|length }}</span></h2><p class="muted">Availability from current ISBN quantities.</p></div></div>{% if books %}<div class="student-book-grid">{% for b in books %}<article class="student-book"><div class="book-cover">{% if b.cover_url %}<img src="{{ b.cover_url }}" alt="Cover of {{ b.title }}" loading="lazy">{% else %}<span>LIBRIX</span><b>{{ b.title[:1]|upper }}</b><small>{{ b.category or 'GENERAL' }}</small>{% endif %}</div><div class="student-book-info"><h3>{{ b.title }}</h3><p>{{ b.author }}</p><div class="student-book-meta"><span>{{ b.total_quantity }} total</span><span class="status status-available">{{ b.available_quantity }} available</span></div><form method="post" action="/student/reservations"><input type="hidden" name="book_id" value="{{ b.id }}"><button class="text-button">＋ Reserve this title</button></form></div></article>{% endfor %}</div>{% else %}<div class="empty-state"><h3>No matching books</h3><p>Try another title, author or subject.</p></div>{% endif %}</div>
 <div class="student-record-grid"><div class="panel"><div class="panel-head"><div><h2>My borrowing history</h2><p class="muted">Your current and recent borrowed titles</p></div></div>{% if my_loans %}<div class="table-wrap"><table><thead><tr><th>BOOK</th><th>ISSUED</th><th>DUE DATE</th><th>STATUS</th></tr></thead><tbody>{% for loan in my_loans %}<tr><td><div class="loan-book-cell">{% if loan.book.cover_url %}<img src="{{ loan.book.cover_url }}" alt="" loading="lazy">{% endif %}<span><b>{{ loan.book.title }}</b><small>{{ loan.book.isbn or 'ISBN not recorded' }}</small></span></div></td><td>{{ loan.issued_at.strftime('%d %b %Y') if loan.issued_at else '—' }}</td><td>{{ loan.due_at.strftime('%d %b %Y') if loan.due_at else '—' }}</td><td><span class="status {% if loan.status == 'Active' %}status-issued{% else %}status-available{% endif %}">{{ loan.status }}</span></td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted">You don't have any borrowing records yet.</p>{% endif %}</div>
-<div class="panel"><div class="panel-head"><div><h2>My reservations</h2><p class="muted">Requests awaiting librarian action</p></div></div>{% if my_reservations %}<div class="reservation-list">{% for r in my_reservations %}<div class="reservation-row"><div><b>{{ r.book.title }}</b><small>{{ r.created_at.strftime('%d %b %Y') if r.created_at else '' }}</small></div><span class="status {% if r.status == 'Pending' %}status-issued{% elif r.status == 'Fulfilled' %}status-available{% else %}status-missing{% endif %}">{{ r.status }}</span>{% if r.status == 'Pending' %}<form method="post" action="/reservations/{{ r.id }}/cancel"><button class="text-button danger-text">Cancel</button></form>{% endif %}</div>{% endfor %}</div>{% else %}<p class="muted">No reservations yet.</p>{% endif %}</div></div><div class="student-note"><span>ⓘ</span> Reservations are requests. A librarian must confirm fulfilment; borrowing is recorded when the ISBN is issued.</div>{% endblock %}
+<div class="panel"><div class="panel-head"><div><h2>My reservations</h2><p class="muted">Requests awaiting librarian action</p></div></div>{% if my_reservations %}<div class="reservation-list">{% for r in my_reservations %}<div class="reservation-row"><div><b>{{ r.book.title }}</b><small>{{ r.created_at.strftime('%d %b %Y') if r.created_at else '' }}</small></div><span class="status {% if r.status == 'Pending' %}status-issued{% elif r.status == 'Fulfilled' %}status-available{% else %}status-missing{% endif %}">{{ r.status }}</span>{% if r.status == 'Pending' %}<form method="post" action="/reservations/{{ r.id }}/cancel"><button class="text-button danger-text">Cancel</button></form>{% endif %}</div>{% endfor %}</div>{% else %}<p class="muted">No reservations yet.</p>{% endif %}</div></div><div class="student-note"><span>ⓘ</span> Reservations are requests. A librarian must confirm fulfilment; borrowing is recorded when the ISBN is issued.</div>
+
+{# Floating LIBRIX Assistant button #}
+<a href="/student/assistant" class="floating-assistant-btn" aria-label="Open LIBRIX Assistant" title="Ask LIBRIX Assistant">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="26" height="26">
+    <circle cx="12" cy="12" r="10"></circle>
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+  </svg>
+  <span class="floating-assistant-tooltip">LIBRIX Assistant</span>
+</a>
+{% endblock %}
+
+{% block scripts %}
+<style>
+.floating-assistant-btn {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px 14px 16px;
+  background: linear-gradient(135deg, var(--primary), #1d4ed8);
+  color: #fff;
+  border-radius: 50px;
+  box-shadow: 0 8px 28px rgba(37, 99, 235, 0.35), 0 2px 8px rgba(11, 30, 61, 0.15);
+  text-decoration: none;
+  font: 600 13px var(--font-heading);
+  letter-spacing: 0.01em;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  white-space: nowrap;
+  z-index: 1000;
+}
+
+.floating-assistant-btn:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 14px 40px rgba(37, 99, 235, 0.45), 0 6px 16px rgba(11, 30, 61, 0.2);
+}
+
+.floating-assistant-btn:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.floating-assistant-tooltip {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+@media (max-width: 700px) {
+  .floating-assistant-btn {
+    bottom: 20px;
+    right: 20px;
+    padding: 14px;
+    border-radius: 50%;
+  }
+  .floating-assistant-tooltip {
+    display: none;
+  }
+}
+
+html[data-theme="dark"] .floating-assistant-btn {
+  box-shadow: 0 8px 28px rgba(37, 99, 235, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] .floating-assistant-btn:hover {
+  box-shadow: 0 14px 40px rgba(37, 99, 235, 0.5), 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+</style>
+{% endblock %}

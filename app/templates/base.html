@@ -42,20 +42,14 @@
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
 {% else %}
 <a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student" title="Student home"><span class="nav-icon" aria-hidden="true">⌂</span> <span>Student home</span></a>
+<a class="nav-link {% if request.url.path == '/student/assistant' %}active{% endif %}" href="/student/assistant" title="LIBRIX Assistant"><span class="nav-icon" aria-hidden="true">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+    <circle cx="12" cy="12" r="10"></circle>
+    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+  </svg>
+</span> <span>LIBRIX Assistant</span></a>
 {% endif %}
-
-{# AI Assistant in sidebar - for all roles #}
-<div class="nav-label">AI ASSISTANT</div>
-<button class="nav-link" type="button" id="sidebarChatbotToggle" title="LIBRIX AI Assistant" aria-label="Open LIBRIX AI Assistant">
-  <span class="nav-icon" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-      <circle cx="12" cy="12" r="10"></circle>
-      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-      <line x1="12" y1="17" x2="12.01" y2="17"></line>
-    </svg>
-  </span>
-  <span>AI Assistant</span>
-</button>
 
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
 </aside>
@@ -202,42 +196,4 @@
 </script>
 
 {% block scripts %}{% endblock %}
-
-{# Include chatbot widget #}
-{% include "partials/chatbot.html" %}
-
-<script>
-(function() {
-  // Sidebar chatbot toggle
-  const sidebarToggle = document.getElementById('sidebarChatbotToggle');
-  const chatbotToggle = document.getElementById('chatbotToggle');
-
-  if (sidebarToggle && chatbotToggle) {
-    sidebarToggle.addEventListener('click', function(e) {
-      e.preventDefault();
-      chatbotToggle.click();
-      // Close mobile sidebar if open
-      const shell = document.querySelector('.app-shell');
-      if (shell && shell.classList.contains('mobile-nav-open')) {
-        shell.classList.remove('mobile-nav-open');
-        const mobileToggle = document.getElementById('mobileMenuToggle');
-        if (mobileToggle) {
-          mobileToggle.setAttribute('aria-expanded', 'false');
-          mobileToggle.setAttribute('aria-label', 'Open navigation');
-        }
-        const backdrop = document.getElementById('mobileNavBackdrop');
-        if (backdrop) backdrop.click();
-      }
-    });
-
-    // Also handle keyboard activation
-    sidebarToggle.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        chatbotToggle.click();
-      }
-    });
-  }
-})();
-</script>
 </body></html>
