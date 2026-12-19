@@ -190,10 +190,6 @@ def student_portal(request:Request,q:str="",db:Session=Depends(get_db),user:User
     for b in books:b.issued_quantity=db.query(func.count(Loan.id)).filter_by(book_id=b.id,status="Active").scalar() or 0
     return page(request,"student.html",user=user,books=books,q=q,my_loans=my_loans,my_reservations=my_reservations)
 
-@app.get("/student/assistant",response_class=HTMLResponse)
-def student_chatbot_page(request:Request,user:User=Depends(require_roles("student"))):
-    return page(request,"student_chatbot.html",user=user)
-
 @app.get("/librarian",response_class=HTMLResponse)
 def librarian_portal(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("librarian","admin"))):
     title_count=db.query(func.count(Book.id)).scalar() or 0; total=db.query(func.coalesce(func.sum(Book.total_quantity),0)).scalar() or 0

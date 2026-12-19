@@ -16,13 +16,22 @@
         <p class="chatbot-subtitle">Your library research companion</p>
       </div>
     </div>
-    <a href="/student" class="chatbot-back-link" aria-label="Back to student portal" data-no-page-loader>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
-        <line x1="19" y1="12" x2="5" y2="12"></line>
-        <polyline points="12 19 5 12 12 5"></polyline>
-      </svg>
-      <span>Back to Library</span>
-    </a>
+    <div class="chatbot-header-actions">
+      <button class="chatbot-header-btn" id="chatbotClear" type="button" aria-label="Clear conversation" title="Clear conversation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
+          <path d="M3 6h18"></path>
+          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+        </svg>
+      </button>
+      <a href="/student" class="chatbot-back-link" aria-label="Back to student portal" data-no-page-loader>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+        <span>Back to Library</span>
+      </a>
+    </div>
   </div>
 
   <div class="chatbot-main" id="chatbotMain" role="main">
@@ -634,6 +643,11 @@ html[data-theme="dark"] .chatbot-book-btn:hover:not(:disabled) {
     elements.form.addEventListener('submit', handleSubmit);
     elements.quickActions.addEventListener('click', handleQuickAction);
     elements.messages.addEventListener('click', handleBookAction);
+    // Clear conversation button
+    const clearBtn = document.getElementById('chatbotClear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', clearConversation);
+    }
     document.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
@@ -978,6 +992,22 @@ html[data-theme="dark"] .chatbot-book-btn:hover:not(:disabled) {
         });
       }
     } catch (e) {}
+  }
+
+  function clearConversation() {
+    if (!confirm('Clear conversation history?')) return;
+
+    state.conversationHistory = [];
+    try {
+      sessionStorage.removeItem('librixStudentChatbotHistory');
+    } catch (e) {}
+
+    // Keep only welcome message
+    const messages = elements.messages.querySelectorAll('.chatbot-message:not([data-message-id="welcome"])');
+    messages.forEach(m => m.remove());
+
+    // Scroll to top
+    scrollToBottom();
   }
 
   if (document.readyState === 'loading') {

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}LIBRIX{% endblock %}</title><link rel="icon" type="image/svg+xml" href="/static/librix-mark.svg"><link rel="stylesheet" href="/static/style.css"></head>
 <body>
-<div class="librix-page-loader" id="librixPageLoader" aria-hidden="true"><div class="page-loader-book"><span></span><span></span></div><div class="page-loader-caption">OPENING YOUR LIBRARY</div></div>
+<div class="librix-page-loader" id="librixPageLoader" hidden aria-hidden="true"><div class="page-loader-book"><span></span><span></span></div><div class="page-loader-caption">OPENING YOUR LIBRARY</div></div>
 <div class="librix-intro" id="librixIntro" aria-hidden="true">
   <div class="librix-intro-mark">
     <svg viewBox="0 0 48 48" focusable="false" aria-hidden="true">
@@ -42,13 +42,6 @@
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
 {% else %}
 <a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student" title="Student home"><span class="nav-icon" aria-hidden="true">⌂</span> <span>Student home</span></a>
-<a class="nav-link {% if request.url.path == '/student/assistant' %}active{% endif %}" href="/student/assistant" title="LIBRIX Assistant" data-no-page-loader><span class="nav-icon" aria-hidden="true">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-    <circle cx="12" cy="12" r="10"></circle>
-    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-    <line x1="12" y1="17" x2="12.01" y2="17"></line>
-  </svg>
-</span> <span>LIBRIX Assistant</span></a>
 {% endif %}
 
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
@@ -97,19 +90,35 @@
  const loader=document.getElementById('librixPageLoader');
  if(!loader || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
  let pending=false;
- function show(){if(pending)return;pending=true;loader.classList.add('is-active');}
+ function show(){if(pending)return;pending=true;loader.hidden=false;loader.classList.add('is-active');}
  document.addEventListener('click',function(e){
    const link=e.target.closest('a[href]');
    if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
    if(link.hasAttribute('data-no-page-loader')) return;
    const href=link.getAttribute('href');
    if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
-   try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
+   try{
+     const dest=new URL(href,location.href);
+     const current=new URL(location.href);
+     if(dest.origin!==location.origin) return;
+     // Don't show loader for same-path navigations (only query/hash change)
+     if(dest.pathname===current.pathname && dest.hash===current.hash) return;
+   }catch(_){return;}
    show();
  },true);
  document.addEventListener('submit',function(e){
    const form=e.target;
    if(form.matches('[data-no-page-loader]') || form.target==='_blank') return;
+   if(form.closest('.chatbot-form') || form.closest('.student-search') || form.action?.includes('/student/reservations') || form.action?.includes('/reservations/')) return;
+   // Don't show loader for GET forms that stay on same path
+   if(form.method.toLowerCase()==='get'){
+     try{
+       const action=form.action || location.href;
+       const dest=new URL(action,location.href);
+       const current=new URL(location.href);
+       if(dest.pathname===current.pathname) return;
+     }catch(_){}
+   }
    show();
  },true);
  window.addEventListener('pageshow',function(){pending=false;loader.classList.remove('is-active');});
@@ -161,19 +170,35 @@
  const loader=document.getElementById('librixPageLoader');
  if(!loader || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
  let pending=false;
- function show(){if(pending)return;pending=true;loader.classList.add('is-active');}
+ function show(){if(pending)return;pending=true;loader.hidden=false;loader.classList.add('is-active');}
  document.addEventListener('click',function(e){
    const link=e.target.closest('a[href]');
    if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
    if(link.hasAttribute('data-no-page-loader')) return;
    const href=link.getAttribute('href');
    if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
-   try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
+   try{
+     const dest=new URL(href,location.href);
+     const current=new URL(location.href);
+     if(dest.origin!==location.origin) return;
+     // Don't show loader for same-path navigations (only query/hash change)
+     if(dest.pathname===current.pathname && dest.hash===current.hash) return;
+   }catch(_){return;}
    show();
  },true);
  document.addEventListener('submit',function(e){
    const form=e.target;
    if(form.matches('[data-no-page-loader]') || form.target==='_blank') return;
+   if(form.closest('.chatbot-form') || form.closest('.student-search') || form.action?.includes('/student/reservations') || form.action?.includes('/reservations/')) return;
+   // Don't show loader for GET forms that stay on same path
+   if(form.method.toLowerCase()==='get'){
+     try{
+       const action=form.action || location.href;
+       const dest=new URL(action,location.href);
+       const current=new URL(location.href);
+       if(dest.pathname===current.pathname) return;
+     }catch(_){}
+   }
    show();
  },true);
  window.addEventListener('pageshow',function(){pending=false;loader.classList.remove('is-active');});
