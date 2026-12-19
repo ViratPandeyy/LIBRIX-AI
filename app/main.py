@@ -190,6 +190,11 @@ def student_portal(request:Request,q:str="",db:Session=Depends(get_db),user:User
     for b in books:b.issued_quantity=db.query(func.count(Loan.id)).filter_by(book_id=b.id,status="Active").scalar() or 0
     return page(request,"student.html",user=user,books=books,q=q,my_loans=my_loans,my_reservations=my_reservations)
 
+@app.get("/student/assistant",response_class=HTMLResponse)
+def student_assistant_page(request:Request,user:User=Depends(require_roles("student"))):
+    """Dedicated full-page assistant, restricted to authenticated students."""
+    return page(request,"student_chatbot.html",user=user)
+
 @app.get("/librarian",response_class=HTMLResponse)
 def librarian_portal(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("librarian","admin"))):
     title_count=db.query(func.count(Book.id)).scalar() or 0; total=db.query(func.coalesce(func.sum(Book.total_quantity),0)).scalar() or 0
@@ -339,9 +344,9 @@ def export_excel(db:Session=Depends(get_db),user:User=Depends(require_roles("adm
     out=io.BytesIO();wb.save(out);out.seek(0)
     return StreamingResponse(out,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",headers={"Content-Disposition":'attachment; filename="LIBRIX_Catalogue.xlsx"'})
 @app.post("/api/chatbot")
-async def chatbot_endpoint(request: Request, message: str = Form(...), user: User = Depends(require_roles("student"))):
-    """Process chatbot message and return response"""
-    response = process_chatbot_message(message, user.id)
+async def chatbot_endpoint(request: Request, message: str = Form(...), history: str = Form(""), user: User = Depends(require_roles("student"))):
+    """Process chatbot message and return response. Only students can access it."""
+    response = process_chatbot_message(message, user.id, history)
     return response
 
 
