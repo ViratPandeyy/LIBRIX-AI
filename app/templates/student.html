@@ -7,7 +7,7 @@
 <div class="panel"><div class="panel-head"><div><h2>My reservations</h2><p class="muted">Requests awaiting librarian action</p></div></div>{% if my_reservations %}<div class="reservation-list">{% for r in my_reservations %}<div class="reservation-row"><div><b>{{ r.book.title }}</b><small>{{ r.created_at.strftime('%d %b %Y') if r.created_at else '' }}</small></div><span class="status {% if r.status == 'Pending' %}status-issued{% elif r.status == 'Fulfilled' %}status-available{% else %}status-missing{% endif %}">{{ r.status }}</span>{% if r.status == 'Pending' %}<form method="post" action="/reservations/{{ r.id }}/cancel"><button class="text-button danger-text">Cancel</button></form>{% endif %}</div>{% endfor %}</div>{% else %}<p class="muted">No reservations yet.</p>{% endif %}</div></div><div class="student-note"><span>ⓘ</span> Reservations are requests. A librarian must confirm fulfilment; borrowing is recorded when the ISBN is issued.</div>
 
 {# Floating LIBRIX Assistant button #}
-<a href="/student/assistant" class="floating-assistant-btn" aria-label="Open LIBRIX Assistant" title="Ask LIBRIX Assistant">
+<a href="/student/assistant" class="floating-assistant-btn" aria-label="Open LIBRIX Assistant" title="Ask LIBRIX Assistant" data-no-page-loader>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="26" height="26">
     <circle cx="12" cy="12" r="10"></circle>
     <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>

@@ -42,7 +42,7 @@
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
 {% else %}
 <a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student" title="Student home"><span class="nav-icon" aria-hidden="true">⌂</span> <span>Student home</span></a>
-<a class="nav-link {% if request.url.path == '/student/assistant' %}active{% endif %}" href="/student/assistant" title="LIBRIX Assistant"><span class="nav-icon" aria-hidden="true">
+<a class="nav-link {% if request.url.path == '/student/assistant' %}active{% endif %}" href="/student/assistant" title="LIBRIX Assistant" data-no-page-loader><span class="nav-icon" aria-hidden="true">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
     <circle cx="12" cy="12" r="10"></circle>
     <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
@@ -101,6 +101,7 @@
  document.addEventListener('click',function(e){
    const link=e.target.closest('a[href]');
    if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+   if(link.hasAttribute('data-no-page-loader')) return;
    const href=link.getAttribute('href');
    if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
    try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
@@ -164,6 +165,7 @@
  document.addEventListener('click',function(e){
    const link=e.target.closest('a[href]');
    if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+   if(link.hasAttribute('data-no-page-loader')) return;
    const href=link.getAttribute('href');
    if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
    try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
