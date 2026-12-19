@@ -352,7 +352,10 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 intro = f"Here are some catalogue recommendations related to **{query}**:" if query else "Here are some recommendations based on the current catalogue and your borrowing history:"
                 return {"type": "recommendations", "content": intro, "books": [_chatbot_book_card(b) for b in books[:8]]}
             elif action == "details":
-                book, matches = _unique_book_match(chatbot, query)
+                book = db.get(Book, int(query)) if query.isdigit() else None
+                matches = []
+                if not book:
+                    book, matches = _unique_book_match(chatbot, query)
                 if not book and matches:
                     return {"type": "search_results", "content": f"I found a few possible matches for **{query}**. Which one did you mean?", "books": [_chatbot_book_card(b) for b in matches]}
                 if not book:
@@ -363,7 +366,10 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
             elif action == "reserve":
                 if not query:
                     return {"type": "text", "content": "Which book would you like to reserve? Please tell me its title or author."}
-                book, matches = _unique_book_match(chatbot, query)
+                book = db.get(Book, int(query)) if query.isdigit() else None
+                matches = []
+                if not book:
+                    book, matches = _unique_book_match(chatbot, query)
                 if not book and matches:
                     return {"type": "search_results", "content": f"I found multiple possible matches for **{query}**. Choose the exact title first.", "books": [_chatbot_book_card(b) for b in matches]}
                 if not book:
