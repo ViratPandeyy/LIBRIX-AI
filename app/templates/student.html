@@ -42,6 +42,7 @@
             <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
           </svg>
         </button>
+        <button class="chatbot-header-btn" id="chatbotMinimize" type="button" aria-label="Minimise assistant" title="Minimise">−</button>
         <button class="chatbot-header-btn" id="chatbotClose" type="button" aria-label="Close assistant" title="Close">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -723,16 +724,7 @@ html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
 }
 
 /* Mobile backdrop */
-.chatbot-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(11, 30, 61, 0.5);
-  backdrop-filter: blur(4px);
-  z-index: 1000;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.25s ease, visibility 0.25s ease;
-}
+.chatbot-backdrop { display: none !important; }
 
 @media (max-width: 700px) {
   .chatbot-backdrop { z-index: 2001; }
@@ -766,6 +758,7 @@ html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
     elements.panel = document.getElementById('chatbotPanel');
     elements.backdrop = document.getElementById('chatbotBackdrop');
     elements.close = document.getElementById('chatbotClose');
+    elements.minimize = document.getElementById('chatbotMinimize');
     elements.clear = document.getElementById('chatbotClear');
     elements.messages = document.getElementById('chatbotMessages');
     elements.form = document.getElementById('chatbotForm');
@@ -786,6 +779,7 @@ html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
     // Toggle panel
     elements.toggle.addEventListener('click', togglePanel);
     elements.close.addEventListener('click', closePanel);
+    if (elements.minimize) elements.minimize.addEventListener('click', closePanel);
     elements.backdrop.addEventListener('click', closePanel);
 
     // Clear conversation
@@ -824,13 +818,12 @@ html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
   function openPanel() {
     state.isOpen = true;
     elements.panel.hidden = false;
-    elements.backdrop.hidden = false;
+    elements.backdrop.hidden = true;
 
     // Force reflow for animation
     elements.panel.offsetHeight;
 
     elements.panel.classList.add('is-open');
-    elements.backdrop.classList.add('is-visible');
     elements.toggle.setAttribute('aria-expanded', 'true');
     elements.toggle.setAttribute('aria-label', 'Close LIBRIX Assistant');
 
@@ -844,7 +837,6 @@ html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
   function closePanel() {
     state.isOpen = false;
     elements.panel.classList.remove('is-open');
-    elements.backdrop.classList.remove('is-visible');
     elements.toggle.setAttribute('aria-expanded', 'false');
     elements.toggle.setAttribute('aria-label', 'Open LIBRIX Assistant');
 
@@ -895,7 +887,7 @@ html[data-theme="dark"] .chatbot-message.bot .chatbot-message-text {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
-        body: new URLSearchParams({ message })
+        body: new URLSearchParams({ message, history: JSON.stringify(state.conversationHistory.slice(-8)) })
       });
 
       const data = await response.json();
