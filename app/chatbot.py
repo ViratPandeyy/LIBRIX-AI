@@ -465,7 +465,10 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 result = chatbot.cancel_reservation(reservation_id, student_id)
                 return {"type": "text", "content": result["message"]}
             elif action == "other":
-                return {"type": "text", "content": "I'm LIBRIX Assistant. I can help with finding books, recommendations, availability, your loans, and reservations. What would you like to explore in the library?"}
+                answer = answer_with_gemini(message, history)
+                if answer:
+                    return {"type": "text", "content": answer}
+                return {"type": "text", "content": "I’m LIBRIX Assistant. I can help with books, reading, research, school subjects, literature, and study planning."}
 
         # Content filter - only allow library/study related questions
         if not is_library_related(message_lower, False):
