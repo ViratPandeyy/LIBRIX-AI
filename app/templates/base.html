@@ -31,6 +31,7 @@
 <a class="nav-link {% if request.url.path == '/admin' %}active{% endif %}" href="/admin" title="Overview"><span class="nav-icon" aria-hidden="true">◫</span> <span>Overview</span></a>
 <a class="nav-link {% if request.url.path.startswith('/admin/users') %}active{% endif %}" href="/admin/users" title="User management"><span class="nav-icon" aria-hidden="true">♙</span> <span>User management</span></a>
 <a class="nav-link" href="/librarian" title="Library operations"><span class="nav-icon" aria-hidden="true">▤</span> <span>Library operations</span></a>
+<a class="nav-link {% if request.url.path == '/librarian/assistant' %}active{% endif %}" href="/librarian/assistant" title="Librarian Assistant"><span class="nav-icon" aria-hidden="true">✦</span> <span>Librarian Assistant</span></a>
 <a class="nav-link" href="/librarian/circulation" title="Issue & return"><span class="nav-icon" aria-hidden="true">⇄</span> <span>Issue & return</span></a>
 <a class="nav-link" href="/shelves" title="Shelves & locations"><span class="nav-icon" aria-hidden="true">▦</span> <span>Shelves & locations</span></a>
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
@@ -49,6 +50,10 @@
 </aside>
 <button class="mobile-nav-backdrop" id="mobileNavBackdrop" type="button" aria-label="Close navigation"></button><main class="main-area"><header class="topbar"><button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span></span><span></span><span></span></button><div class="topbar-heading"><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span>{% if notifications %}<span class="notification-dot"></span>{% endif %}</button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">Workspace</span></div>{% if notifications %}<div class="notification-items">{% for item in notifications %}<a class="notification-item" href="{{ item.href }}"><span class="notification-item-dot {{ item.kind }}"></span><span><b>{{ item.title }}</b><small>{{ item.detail }}</small></span></a>{% endfor %}</div>{% else %}<div class="notification-empty"><span class="notification-empty-icon">✓</span><b>You’re all caught up</b><small>No overdue loans or pending reservations need your attention.</small></div>{% endif %}<a href="/librarian/circulation" class="notification-link">Open circulation <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
 <section class="content">{% block content %}{% endblock %}</section><footer>LIBRARY WORKSPACE</footer></main>
+{% if user.role in ['admin', 'librarian'] and request.url.path != '/librarian/assistant' %}
+{% include "librarian_assistant_widget.html" %}
+{% endif %}
+
 </div>
 {% else %}{% block standalone %}{% endblock %}{% endif %}
 <script>
@@ -220,6 +225,59 @@
    window.setTimeout(function(){intro.classList.add('is-leaving');},1050);
    window.setTimeout(function(){intro.remove();},1450);
  });
+})();
+</script>
+
+
+<script>
+(function(){
+ const root=document.querySelector('[data-librarian-assistant]');
+ if(!root)return;
+ const form=root.querySelector('form'), input=root.querySelector('input'), messages=root.querySelector('[data-chat-messages]');
+ const send=root.querySelector('button[type="submit"]');
+ const add=(text,kind)=>{
+   const item=document.createElement('div');item.className='la-message '+kind;
+   const bubble=document.createElement('div');bubble.className='la-bubble';bubble.textContent=text;
+   item.appendChild(bubble);messages.appendChild(item);messages.scrollTop=messages.scrollHeight;
+ };
+ const run=async(text)=>{
+   const q=text.trim();if(!q)return;
+   add(q,'user');input.value='';send.disabled=true;
+   try{
+     let tool='',args={};
+     const lower=q.toLowerCase();
+     const shelf=lower.match(/(?:shelf|rack)\s+([a-z0-9-]+)/i);
+     const student=lower.match(/(?:student|borrowed by|record for)\s+(.+)/i);
+     const book=lower.match(/(?:book|title|author)\s+(.+)/i);
+     if(/overdue|late return/.test(lower)){tool='active_loans';args={overdue_only:true,limit:50};}
+     else if(/active loans|currently issued|books on loan/.test(lower)){tool='active_loans';args={overdue_only:false,limit:50};}
+     else if(/inventory|stock summary|how many books|total copies/.test(lower)){tool='inventory_summary';}
+     else if(/pending reservations|reservations/.test(lower)){tool='reservations';args={status:'Pending',limit:50};}
+     else if(shelf){tool='shelf_contents';args={shelf_code:shelf[1].toUpperCase()};}
+     else if(student){tool='find_students';args={name:student[1].trim(),limit:10};}
+     else if(book){tool='search_books';args={query:book[1].trim(),limit:10};}
+     else if(/find|search|look up/.test(lower)){tool='search_books';args={query:q.replace(/^(please\s+)?(find|search|look up)\s+(a\s+)?(book\s+)?/i,''),limit:10};}
+     else {add('I can look up books, shelf contents, students, active loans, overdue loans, pending reservations, and inventory. Try: “find book physics”, “shelf A1”, “student Aditi Sharma”, or “show overdue loans”.','assistant');return;}
+     const response=await fetch('/api/librarian-assistant/tool',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tool,arguments:args})});
+     const payload=await response.json();
+     if(!response.ok)throw new Error(payload.detail||'The library query could not be completed.');
+     const data=payload.data;
+     if(data && data.error)throw new Error(data.error);
+     add(JSON.stringify(data,null,2),'assistant');
+   }catch(err){add('Could not complete that lookup: '+err.message,'assistant');}
+   finally{send.disabled=false;input.focus();}
+ };
+ form.addEventListener('submit',e=>{e.preventDefault();run(input.value);});
+ root.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.prompt)));
+ const close=root.querySelector('[data-assistant-close]');
+ if(close)close.addEventListener('click',()=>root.hidden=true);
+})();
+(function(){
+ const launcher=document.querySelector('[data-assistant-launcher]');
+ const panel=document.querySelector('[data-assistant-panel]');
+ if(!launcher||!panel)return;
+ launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')panel.hidden=true;});
 })();
 </script>
 
