@@ -218,6 +218,12 @@ def librarian_assistant_tool(payload: dict = Body(...), db: Session = Depends(ge
     return {"ok": "error" not in result, "tool": tool_name, "data": result}
 
 
+
+
+@app.get("/librarian/assistant", response_class=HTMLResponse)
+def librarian_assistant_page(request: Request, user: User = Depends(require_roles("admin", "librarian"))):
+    return page(request, "librarian_assistant.html", user=user)
+
 @app.get("/books",response_class=HTMLResponse)
 def books_page(request:Request,q:str="",db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     query=db.query(Book)
