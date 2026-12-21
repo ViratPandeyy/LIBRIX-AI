@@ -1,4 +1,5 @@
-import io, os, base64
+import io, os, base64, re
+from difflib import SequenceMatcher
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
@@ -33,6 +34,9 @@ try:
         elif engine.dialect.name == "postgresql":
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE books ALTER COLUMN cover_url TYPE TEXT"))
+        if "spine_image_url" not in book_columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE books ADD COLUMN spine_image_url TEXT"))
 except Exception:
     # Startup should still expose the underlying migration error in deployment logs.
     raise
@@ -247,16 +251,18 @@ async def store_book_cover(upload:UploadFile|None):
     return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
 
 @app.post("/books/new")
-async def create_book(request:Request,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),total_copies:int=Form(1),shelf_id:str=Form(""),cover:UploadFile|None=File(None),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+async def create_book(request:Request,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),total_copies:int=Form(1),shelf_id:str=Form(""),cover:UploadFile|None=File(None),spine:UploadFile|None=File(None),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     shelves=db.query(Shelf).order_by(Shelf.code).all()
     if not 1<=total_copies<=500:return page(request,"book_form.html",user=user,book=None,shelves=shelves,error="Quantity must be between 1 and 500.")
     cover_url=await store_book_cover(cover)
+    spine_image_url=await store_book_cover(spine)
     clean_isbn=isbn.strip() or None; existing=find_book_by_isbn(db,clean_isbn) if clean_isbn else None
     if existing:
         existing.total_quantity+=total_copies;existing.available_quantity+=total_copies;book=existing
         if cover_url: existing.cover_url=cover_url
+        if spine_image_url: existing.spine_image_url=spine_image_url
     else:
-        book=Book(title=title.strip(),author=author.strip() or "Unknown",isbn=clean_isbn,publisher=publisher.strip() or None,category=category.strip() or None,publication_year=int(publication_year) if publication_year.strip().isdigit() else None,language=language.strip() or "English",description=description.strip() or None,cover_url=cover_url,total_quantity=total_copies,available_quantity=total_copies)
+        book=Book(title=title.strip(),author=author.strip() or "Unknown",isbn=clean_isbn,publisher=publisher.strip() or None,category=category.strip() or None,publication_year=int(publication_year) if publication_year.strip().isdigit() else None,language=language.strip() or "English",description=description.strip() or None,cover_url=cover_url,spine_image_url=spine_image_url,total_quantity=total_copies,available_quantity=total_copies)
         db.add(book);db.flush()
     if shelf_id.strip().isdigit():
         sid=int(shelf_id);shelf=db.get(Shelf,sid)
@@ -319,6 +325,40 @@ def create_shelf(code:str=Form(...),area:str=Form(""),description:str=Form(""),d
 @app.get("/shelf-audit",response_class=HTMLResponse)
 def shelf_audit_page(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     return page(request,"shelf_audit.html",user=user,shelves=db.query(Shelf).order_by(Shelf.code).all())
+
+@app.post("/shelf-audit/vision")
+def compare_shelf_vision(payload:dict=Body(...),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    """Match browser OCR text against catalogue titles; librarian confirms visual references."""
+    try: shelf_id=int(payload.get("shelf_id",0))
+    except (TypeError,ValueError): raise HTTPException(400,"Choose a valid shelf.")
+    shelf=db.get(Shelf,shelf_id)
+    if not shelf: raise HTTPException(404,"Shelf not found.")
+    raw_text=str(payload.get("text",""))[:12000]
+    if not raw_text.strip(): raise HTTPException(400,"No readable spine text was detected.")
+    normalize=lambda value: re.sub(r"[^a-z0-9 ]"," ",str(value or "").lower()).strip()
+    text_norm=normalize(raw_text)
+    text_tokens=set(text_norm.split())
+    books=db.query(Book).order_by(Book.title.asc()).all()
+    matches=[]
+    for book in books:
+        title_norm=normalize(book.title)
+        title_tokens=[t for t in title_norm.split() if len(t)>1]
+        if not title_tokens: continue
+        coverage=sum(1 for t in title_tokens if t in text_tokens)/len(title_tokens)
+        ratio=SequenceMatcher(None,title_norm,text_norm).ratio()
+        author_tokens=[t for t in normalize(book.author).split() if len(t)>2]
+        author_bonus=0.08 if author_tokens and sum(1 for t in author_tokens if t in text_tokens)/len(author_tokens)>=0.5 else 0
+        score=min(1.0,max(coverage,ratio)+author_bonus)
+        if score>=0.48:
+            matches.append({"book_id":book.id,"title":book.title,"author":book.author,"score":round(score,2),"spine_image_url":book.spine_image_url,"isbn":book.isbn or ""})
+    matches.sort(key=lambda item:item["score"],reverse=True)
+    expected_rows=(db.query(BookLocation.book_id,func.sum(BookLocation.quantity)).filter(BookLocation.shelf_id==shelf.id,BookLocation.quantity>0).group_by(BookLocation.book_id).all())
+    expected=[{"book_id":bid,"title":db.get(Book,bid).title,"quantity":int(qty)} for bid,qty in expected_rows if db.get(Book,bid)]
+    matched_ids={item["book_id"] for item in matches}
+    not_detected=[item for item in expected if item["book_id"] not in matched_ids]
+    return {"shelf":shelf.code,"matches":matches[:40],"expected":expected,"not_detected_review_only":not_detected,
+            "note":"OCR and title matching are suggestions only. Compare each result with its saved spine photo and confirm manually; books not detected are not automatically marked missing."}
+
 @app.post("/shelf-audit/compare")
 def compare_shelf_audit(payload:dict=Body(...),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     try:shelf_id=int(payload.get("shelf_id",0))
