@@ -32,6 +32,7 @@
 <a class="nav-link {% if request.url.path.startswith('/admin/users') %}active{% endif %}" href="/admin/users" title="User management"><span class="nav-icon" aria-hidden="true">♙</span> <span>User management</span></a>
 <a class="nav-link" href="/librarian" title="Library operations"><span class="nav-icon" aria-hidden="true">▤</span> <span>Library operations</span></a>
 <a class="nav-link {% if request.url.path == '/librarian/assistant' %}active{% endif %}" href="/librarian/assistant" title="Librarian Assistant"><span class="nav-icon" aria-hidden="true">✦</span> <span>Librarian Assistant</span></a>
+<a class="nav-link {% if request.url.path == '/librarian/assistant' %}active{% endif %}" href="/librarian/assistant" title="Librarian Assistant"><span class="nav-icon" aria-hidden="true">✦</span> <span>Librarian Assistant</span></a>
 <a class="nav-link" href="/librarian/circulation" title="Issue & return"><span class="nav-icon" aria-hidden="true">⇄</span> <span>Issue & return</span></a>
 <a class="nav-link" href="/shelves" title="Shelves & locations"><span class="nav-icon" aria-hidden="true">▦</span> <span>Shelves & locations</span></a>
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
