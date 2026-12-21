@@ -119,7 +119,7 @@ def active_loans(db, overdue_only: bool = False, limit: int = 50):
         joinedload(Loan.book), joinedload(Loan.student)
     ).filter(Loan.status == "Active")
     if overdue_only:
-        query = query.filter(Loan.due_at < datetime.now())
+        query = query.filter(func.date(Loan.due_at) < datetime.now().date())
     loans = query.order_by(Loan.due_at.asc()).limit(min(max(limit, 1), 100)).all()
     return {
         "count": len(loans),
@@ -178,8 +178,15 @@ def inventory_summary(db):
 def run_read_tool(db, tool_name: str, arguments: dict):
     """Dispatch only explicitly allowlisted read-only librarian tools."""
     args = arguments if isinstance(arguments, dict) else {}
+    def _limit(value, default):
+        try:
+            return min(max(int(value), 1), 100)
+        except (TypeError, ValueError):
+            return default
+    def _flag(value):
+        return value is True or (isinstance(value, str) and value.strip().lower() in {"true", "1", "yes"})
     if tool_name == "search_books":
-        return search_books(db, args.get("query", ""), args.get("limit", 10))
+        return search_books(db, args.get("query", ""), _limit(args.get("limit", 10), 10))
     if tool_name == "shelf_contents":
         return shelf_contents(db, args.get("shelf_code", ""))
     if tool_name == "find_students":
@@ -191,7 +198,7 @@ def run_read_tool(db, tool_name: str, arguments: dict):
             return {"error": "A valid student ID is required."}
         return student_record(db, student_id)
     if tool_name == "active_loans":
-        return active_loans(db, bool(args.get("overdue_only", False)), args.get("limit", 50))
+        return active_loans(db, _flag(args.get("overdue_only", False)), _limit(args.get("limit", 50), 50))
     if tool_name == "reservations":
         return reservations(db, args.get("status", "Pending"), args.get("limit", 50))
     if tool_name == "inventory_summary":
