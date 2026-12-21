@@ -1,5 +1,6 @@
 """Hybrid Gemini + database chatbot for the LIBRIX student library portal."""
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -10,6 +11,9 @@ from sqlalchemy import or_, func
 from sqlalchemy.orm import Session, joinedload
 from .models import Book, Loan, Reservation, User
 from .database import SessionLocal
+
+
+logger = logging.getLogger(__name__)
 
 
 class LibrixChatbot:
@@ -255,7 +259,14 @@ def understand_with_gemini(message: str, history=None) -> Optional[dict]:
             return None
         parsed["query"] = str(parsed.get("query", "")).strip()[:180]
         return parsed
-    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError, TypeError):
+    except urllib.error.HTTPError as exc:
+        logger.error("Gemini intent API returned HTTP %s", exc.code)
+        return None
+    except urllib.error.URLError as exc:
+        logger.error("Gemini intent API connection failed: %s", exc.reason)
+        return None
+    except (TimeoutError, KeyError, IndexError, ValueError, TypeError) as exc:
+        logger.error("Gemini intent response could not be processed: %s", type(exc).__name__)
         return None
 
 
@@ -327,7 +338,14 @@ def answer_with_gemini(message: str, history=None, catalogue_books=None) -> Opti
             raw = json.loads(response.read().decode("utf-8"))
         answer = raw["candidates"][0]["content"]["parts"][0]["text"].strip()
         return answer[:7000] if answer else None
-    except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError, TypeError):
+    except urllib.error.HTTPError as exc:
+        logger.error("Gemini answer API returned HTTP %s", exc.code)
+        return None
+    except urllib.error.URLError as exc:
+        logger.error("Gemini answer API connection failed: %s", exc.reason)
+        return None
+    except (TimeoutError, KeyError, IndexError, ValueError, TypeError) as exc:
+        logger.error("Gemini answer response could not be processed: %s", type(exc).__name__)
         return None
 
 
@@ -348,6 +366,51 @@ def _unique_book_match(chatbot, query):
     return None, matches[:6]
 
 
+
+def _explicit_catalogue_query(message: str) -> Optional[str]:
+    """Extract a catalogue query only when the user clearly asks to find books."""
+    text = (message or "").strip()
+    patterns = [
+        r"^(?:please\\s+)?(?:can you\\s+)?(?:find|search(?:\\s+for)?|look\\s+for|show\\s+me|list)\\s+(?:me\\s+)?(?:(?:some|any)\\s+)?(?:books?\\s+(?:about|on|by)\\s+)?(.+)$",
+        r"^(?:books?\\s+(?:about|on|by)\\s+)(.+)$",
+        r"^(?:do you have|have you got)\\s+(?:the book\\s+)?(.+)$",
+    ]
+    for pattern in patterns:
+        match = re.match(pattern, text, flags=re.IGNORECASE)
+        if match:
+            query = match.group(1).strip().strip(" .,!?'\\\"")
+            if query and len(query) <= 180:
+                return query
+    return None
+
+
+def _catalogue_search_response(chatbot, query: str) -> dict:
+    """Return catalogue search results using database records only."""
+    books = chatbot.search_books(query)
+    if not books:
+        return {"type": "text", "content": f"No catalogue matches found for “{query}”. Try another title, author, or topic."}
+    return {
+        "type": "search_results",
+        "content": f"Here are the catalogue matches for **{query}**:",
+        "books": [_chatbot_book_card(book) for book in books[:10]]
+    }
+
+
+def _bare_title_matches(chatbot, message: str) -> list:
+    """Recognise short title/author/ISBN-only searches without treating all chat as search."""
+    query = (message or "").strip()
+    if not query or len(query) > 100 or len(query.split()) > 10:
+        return []
+    matches = chatbot.search_books(query)
+    q = query.casefold()
+    return [
+        book for book in matches
+        if (book.title and book.title.casefold().startswith(q))
+        or (book.author and book.author.casefold() == q)
+        or (book.isbn and book.isbn.casefold() == q)
+    ][:10]
+
+
 def process_chatbot_message(message: str, student_id: int, history=None) -> dict:
     """Process a chatbot message and return a response"""
     db = SessionLocal()
@@ -362,6 +425,20 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 history = json.loads(history[:12000]) if history else []
             except ValueError:
                 history = []
+        # Prioritise explicit catalogue requests before model intent classification.
+        explicit_query = _explicit_catalogue_query(message)
+        if explicit_query:
+            return _catalogue_search_response(chatbot, explicit_query)
+
+        # A short title, author, or ISBN entered alone is also a catalogue search.
+        bare_matches = _bare_title_matches(chatbot, message)
+        if bare_matches:
+            return {
+                "type": "search_results",
+                "content": f"Here are the catalogue matches for **{message.strip()}**:",
+                "books": [_chatbot_book_card(book) for book in bare_matches]
+            }
+
         intent = understand_with_gemini(message, history)
         if intent:
             action, query = intent["intent"], intent["query"]
@@ -381,15 +458,13 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 answer = answer_with_gemini(message, history, catalogue)
                 if answer:
                     return {"type": "text", "content": answer}
+                logger.warning("LIBRIX Gemini response unavailable for conversational intent")
                 return {
                     "type": "text",
-                    "content": "I can help explain school topics, understand literature, plan research, and find useful library resources. Tell me the subject or topic you are working on, and I’ll guide you step by step."
+                    "content": "LIBRIX Assistant is temporarily unable to reach its AI service. Please try again shortly."
                 }
             elif action == "search":
-                books = chatbot.search_books(query)
-                if not books:
-                    return {"type": "text", "content": f"No catalogue matches found for “{query}”. Try another title, author, or topic."}
-                return {"type": "search_results", "content": f"Here are the catalogue matches for **{query}**:", "books": [_chatbot_book_card(b) for b in books[:10]]}
+                return _catalogue_search_response(chatbot, query)
             elif action == "recommend":
                 books = chatbot.search_books(query) if query else chatbot.recommend_books(student_id)
                 if not books and query:
@@ -433,7 +508,8 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 answer = answer_with_gemini(message, history)
                 if answer:
                     return {"type": "text", "content": answer}
-                return {"type": "text", "content": "I’m LIBRIX Assistant. I can help with books, reading, research, school subjects, literature, and study planning."}
+                logger.warning("LIBRIX Gemini response unavailable for general conversation")
+                return {"type": "text", "content": "LIBRIX Assistant is temporarily unable to reach its AI service. Please try again shortly."}
 
         # Content filter - only allow library/study related questions
         if not is_library_related(message_lower, False):
@@ -643,10 +719,11 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
         if answer:
             return {"type": "text", "content": answer}
 
-        # Safe fallback when Gemini is unavailable.
+        # Safe fallback when Gemini is unavailable; do not disguise an API outage.
+        logger.warning("LIBRIX Gemini response unavailable for fallback message")
         return {
             "type": "text",
-            "content": "I can help explain school subjects, understand literature, plan research, suggest study strategies, and find books in the LIBRIX catalogue. Tell me the topic you are working on and what kind of help you need."
+            "content": "LIBRIX Assistant is temporarily unable to reach its AI service. Catalogue searches are still available—try 'Find books about science' or enter a book title. Please try again shortly."
         }
 
     finally:
