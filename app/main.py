@@ -18,6 +18,7 @@ from .security import hash_password, verify_password
 from .isbn_utils import isbn_variants
 from .circulation import router as circulation_router
 from .chatbot import process_chatbot_message
+from .librarian_assistant.database_tools import run_read_tool
 
 load_dotenv(); BASE_DIR=Path(__file__).resolve().parent.parent
 Base.metadata.create_all(bind=engine)
@@ -204,6 +205,18 @@ def librarian_portal(request:Request,db:Session=Depends(get_db),user:User=Depend
     recent=db.query(Book).order_by(Book.id.desc()).limit(6).all()
     for b in recent:b.issued_quantity=db.query(func.count(Loan.id)).filter_by(book_id=b.id,status="Active").scalar() or 0
     return page(request,"dashboard.html",user=user,title_count=title_count,copy_count=total,available=available,issued=issued,missing=unavailable,recent=recent)
+
+@app.post("/api/librarian-assistant/tool")
+def librarian_assistant_tool(payload: dict = Body(...), db: Session = Depends(get_db),
+                             user: User = Depends(require_roles("librarian", "admin"))):
+    """Execute one allowlisted read-only librarian assistant database query."""
+    tool_name = str(payload.get("tool", "")).strip()
+    arguments = payload.get("arguments", {})
+    if not isinstance(arguments, dict):
+        raise HTTPException(status_code=400, detail="Tool arguments must be an object.")
+    result = run_read_tool(db, tool_name, arguments)
+    return {"ok": "error" not in result, "tool": tool_name, "data": result}
+
 
 @app.get("/books",response_class=HTMLResponse)
 def books_page(request:Request,q:str="",db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
