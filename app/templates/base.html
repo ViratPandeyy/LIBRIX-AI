@@ -322,9 +322,9 @@
      post(q,'user');input.value='';send.disabled=true;
      try{
        let tool='',args={};const lower=q.toLowerCase();
-       const shelf=lower.match(/(?:shelf|rack)\\s+([a-z0-9-]+)/i);
-       const student=lower.match(/(?:student|borrowed by|record for)\\s+(.+)/i);
-       const book=lower.match(/(?:book|title|author)\\s+(.+)/i);
+       const shelf=lower.match(/(?:shelf|rack)\s+([a-z0-9-]+)/i);
+       const student=lower.match(/(?:student|borrowed by|record for)\s+(.+)/i);
+       const book=lower.match(/(?:book|title|author)\s+(.+)/i);
        if(/overdue|late return/.test(lower)){tool='active_loans';args={overdue_only:true,limit:50};}
        else if(/active loans|currently issued|books on loan/.test(lower)){tool='active_loans';args={overdue_only:false,limit:50};}
        else if(/inventory|stock summary|how many books|total copies/.test(lower)){tool='inventory_summary';}
@@ -332,13 +332,13 @@
        else if(shelf){tool='shelf_contents';args={shelf_code:shelf[1].toUpperCase()};}
        else if(student){tool='find_students';args={name:student[1].trim(),limit:10};}
        else if(book){tool='search_books';args={query:book[1].trim(),limit:10};}
-       else if(/find|search|look up/.test(lower)){tool='search_books';args={query:q.replace(/^(please\\s+)?(find|search|look up)\\s+(a\\s+)?(book\\s+)?/i,''),limit:10};}
+       else if(/find|search|look up/.test(lower)){tool='search_books';args={query:q.replace(/^(please\s+)?(find|search|look up)\s+(a\s+)?(book\s+)?/i,''),limit:10};}
        else {post('I can look up books, shelf contents, students, active loans, overdue loans, pending reservations and inventory. Try “find book physics”, “shelf A1”, or “show overdue loans”.','assistant');return;}
        const response=await fetch('/api/librarian-assistant/tool',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tool,arguments:args})});
        const payload=await response.json();
        if(!response.ok)throw new Error(payload.detail||'The library query could not be completed.');
        if(payload.data?.error)throw new Error(payload.data.error);
-       post(linesFor(tool,payload.data).join('\\n'),'assistant');
+       post(linesFor(tool,payload.data).join('\n'),'assistant');
      }catch(err){post('Could not complete that lookup: '+err.message,'assistant');}
      finally{send.disabled=false;input.focus();}
    };
