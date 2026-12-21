@@ -11,6 +11,13 @@
   <div class="scanner-toolbar"><button id="audit-start"  type="button" class="btn btn-primary" onclick="beginShelfAudit()">Start shelf scan</button><button type="button" class="btn btn-dark" onclick="finishShelfScan()">Stop camera</button><span class="muted scanner-note">Scan each book once; repeated ISBN scans count multiple units.</span></div>
   <div id="librix-scanner" class="scanner-box" hidden><div class="scanner-topline"><b>Scan ISBN barcodes on this shelf</b><div class="scanner-controls"><button id="librix-torch" type="button" class="btn btn-small btn-light" onclick="toggleLibrixTorch()" hidden>Turn light on</button><button type="button" class="btn btn-small btn-light" onclick="stopLibrixScanner()">Close scanner</button></div></div><div id="librix-reader"></div><p id="librix-scan-status" class="hint" role="status" aria-live="polite">Starting camera…</p></div>
 </div>
+<div class="panel" style="margin-top:18px">
+  <div class="panel-head"><div><h2>Smart Shelf Vision</h2><p class="muted">Photograph visible spines. Browser OCR reads their text and LIBRIX compares it with catalogue records and saved spine photos.</p></div><span class="step-tag">CAMERA + OCR</span></div>
+  <div class="field"><label for="vision-photo">Take or upload a shelf photo</label><input id="vision-photo" type="file" accept="image/*" capture="environment"><small class="hint">Keep the shelf straight-on, well lit, and close enough for spine titles to be readable. One shelf section per photo works best.</small></div>
+  <img id="vision-preview" alt="Shelf photo preview" style="display:none;max-width:100%;max-height:320px;object-fit:contain;border-radius:12px;margin-top:12px">
+  <div class="scanner-toolbar"><button id="vision-run" type="button" class="btn btn-primary" onclick="runShelfVision()" disabled>Read and match spines</button><span id="vision-status" class="muted" role="status" aria-live="polite">Choose a shelf and take a photo to begin.</span></div>
+  <div id="vision-results" class="audit-results" hidden><h3>Suggested matches — librarian review required</h3><div id="vision-match-list"></div><div id="vision-not-detected"></div><p class="audit-safe-note">A title not detected in the photo is not automatically considered missing. Confirm the visible spine and image before taking any inventory action.</p></div>
+</div>
 <div class="audit-grid">
   <div class="panel"><div class="panel-head"><div><h2>Scanned books <span id="audit-total" class="count-pill">0 copies</span></h2><p class="muted">Each accepted barcode adds one copy to the count.</p></div><div class="audit-actions"><button class="btn btn-small btn-light" type="button" onclick="undoAuditScan()">Undo last</button><button class="btn btn-small btn-light" type="button" onclick="clearAuditScans()">Clear</button></div></div>
     <div id="audit-scan-list" class="audit-scan-list"><div class="audit-empty-inline">No barcodes scanned yet.</div></div>
@@ -24,6 +31,7 @@
 {% block scripts %}
 {% if shelves %}
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script src="/static/scanner.js"></script>
 <script>
 let auditISBNs = [];
@@ -117,6 +125,52 @@ function showAuditResults(data) {
 }
 document.getElementById('audit-shelf').addEventListener('change', renderAuditScans);
 renderAuditScans();
+
+let visionPhotoUrl = null;
+document.getElementById('vision-photo')?.addEventListener('change', function() {
+  const file=this.files?.[0], preview=document.getElementById('vision-preview'), run=document.getElementById('vision-run');
+  if (!file) { run.disabled=true; return; }
+  if (!file.type.startsWith('image/')) { alert('Choose an image file.'); this.value=''; return; }
+  if (visionPhotoUrl) URL.revokeObjectURL(visionPhotoUrl);
+  visionPhotoUrl=URL.createObjectURL(file); preview.src=visionPhotoUrl; preview.style.display='block';
+  run.disabled=!document.getElementById('audit-shelf').value;
+  document.getElementById('vision-results').hidden=true;
+});
+async function runShelfVision() {
+  const file=document.getElementById('vision-photo').files?.[0], shelfId=document.getElementById('audit-shelf').value;
+  if (!file || !shelfId) { alert('Choose a shelf and a shelf photo first.'); return; }
+  const button=document.getElementById('vision-run'), status=document.getElementById('vision-status');
+  button.disabled=true; status.textContent='Reading visible spine text…';
+  try {
+    const result=await Tesseract.recognize(file,'eng',{logger:m=>{if(m.status==='recognizing text')status.textContent='Reading spines… '+Math.round((m.progress||0)*100)+'%';}});
+    const text=(result.data.text||'').trim();
+    if(!text) throw new Error('No readable text found. Try a closer, brighter, straight-on photo.');
+    status.textContent='Matching detected text with the LIBRIX catalogue…';
+    const response=await fetch('/shelf-audit/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shelf_id:Number(shelfId),text})});
+    const data=await response.json(); if(!response.ok)throw new Error(data.detail||'Could not match this shelf photo.');
+    renderShelfVision(data); status.textContent='Found '+data.matches.length+' possible catalogue match(es). Review each one below.';
+  } catch(error) { status.textContent=error.message||'Shelf recognition failed.'; }
+  finally { button.disabled=false; }
+}
+function renderShelfVision(data) {
+  const panel=document.getElementById('vision-results'),list=document.getElementById('vision-match-list'),missing=document.getElementById('vision-not-detected');
+  list.replaceChildren();
+  if(!data.matches.length){const p=document.createElement('p');p.textContent='No confident catalogue matches. Try a clearer photo or register spine photos for these books.';list.append(p);}
+  data.matches.forEach(item=>{
+    const card=document.createElement('div');card.className='audit-scan-row';card.style.gap='12px';card.style.alignItems='center';
+    if(item.spine_image_url){const img=document.createElement('img');img.src=item.spine_image_url;img.alt='Saved spine reference for '+item.title;img.style.cssText='width:58px;height:82px;object-fit:cover;border-radius:6px';card.append(img);}
+    const details=document.createElement('div');details.style.flex='1';
+    const title=document.createElement('b');title.textContent=item.title;
+    const meta=document.createElement('p');meta.className='muted';meta.textContent=item.author+' · Text-match score '+Math.round(item.score*100)+'%';
+    const isbn=document.createElement('small');isbn.textContent=item.isbn?'ISBN '+item.isbn:'No ISBN recorded';
+    details.append(title,meta,isbn);card.append(details);list.append(card);
+  });
+  missing.replaceChildren();
+  if(data.not_detected_review_only.length){const h=document.createElement('h4');h.textContent='Expected on this shelf but not detected — review only';missing.append(h);data.not_detected_review_only.forEach(item=>{const p=document.createElement('p');p.textContent=item.title+' · expected '+item.quantity;missing.append(p);});}
+  panel.hidden=false;
+}
+document.getElementById('audit-shelf').addEventListener('change',()=>{document.getElementById('vision-run').disabled=!document.getElementById('vision-photo').files?.[0]||!document.getElementById('audit-shelf').value;});
+
 </script>
 {% endif %}
 {% endblock %}
