@@ -371,9 +371,9 @@ def _explicit_catalogue_query(message: str) -> Optional[str]:
     """Extract a catalogue query only when the user clearly asks to find books."""
     text = (message or "").strip()
     patterns = [
-        r"^(?:please\\s+)?(?:can you\\s+)?(?:find|search(?:\\s+for)?|look\\s+for|show\\s+me|list)\\s+(?:me\\s+)?(?:(?:some|any)\\s+)?(?:books?\\s+(?:about|on|by)\\s+)?(.+)$",
-        r"^(?:books?\\s+(?:about|on|by)\\s+)(.+)$",
-        r"^(?:do you have|have you got)\\s+(?:the book\\s+)?(.+)$",
+        r"^(?:please\s+)?(?:can you\s+)?(?:find|search(?:\s+for)?|look\s+for|show\s+me|list)\s+(?:me\s+)?(?:(?:some|any)\s+)?(?:books?\s+(?:about|on|by)\s+)?(.+)$",
+        r"^(?:books?\s+(?:about|on|by)\s+)(.+)$",
+        r"^(?:do you have|have you got)\s+(?:the book\s+)?(.+)$",
     ]
     for pattern in patterns:
         match = re.match(pattern, text, flags=re.IGNORECASE)
