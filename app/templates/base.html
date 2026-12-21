@@ -232,53 +232,128 @@
 
 <script>
 (function(){
- const root=document.querySelector('[data-librarian-assistant]');
- if(!root)return;
- const form=root.querySelector('form'), input=root.querySelector('input'), messages=root.querySelector('[data-chat-messages]');
- const send=root.querySelector('button[type="submit"]');
+ const roots=document.querySelectorAll('[data-librarian-assistant]');
+ if(!roots.length)return;
+ const dateLabel=value=>{
+   if(!value)return 'Not recorded';
+   const d=new Date(value);
+   return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat('en-IN',{day:'numeric',month:'short',year:'numeric'}).format(d);
+ };
+ const linesFor=(tool,data)=>{
+   if(!data||typeof data!=='object')return [String(data??'No data returned.')];
+   if(data.error)return ['Lookup failed: '+data.error];
+   const out=[];
+   if(tool==='inventory_summary'){
+     out.push('📚 LIBRARY INVENTORY SUMMARY','');
+     const labels=[['title_records','Book titles'],['total_copies','Total copies'],['available_copies','Available copies'],['active_loans','Currently issued'],['shelf_count','Shelves'],['unaccounted_copies','Copies not accounted for']];
+     labels.forEach(([k,label])=>{if(data[k]!==undefined)out.push(label+': '+data[k]);});
+     if(data.note)out.push('', 'Note: '+data.note);
+     return out;
+   }
+   if(tool==='active_loans'){
+     const rows=data.loans||[];
+     out.push((rows.length?'📋 ':'✅ ')+(rows.length+' '+(rows.length===1?'active loan':'active loans')+' found.'),'');
+     rows.forEach((x,i)=>out.push((i+1)+'. '+(x.book||'Unknown book'),'   Student: '+(x.student||'Unknown')+' ('+(x.username||'no ID')+')','   Issued: '+dateLabel(x.issued_at),'   Due: '+dateLabel(x.due_at),'   Status: '+(x.overdue?'🔴 OVERDUE':'🟢 Within due date'),''));
+     if(!rows.length)out.push('There are no matching active loans.');
+     return out;
+   }
+   if(tool==='reservations'){
+     const rows=data.reservations||[];
+     out.push('📖 '+rows.length+' '+(rows.length===1?'reservation':'reservations')+' found.','');
+     rows.forEach((x,i)=>out.push((i+1)+'. '+(x.book||'Unknown book'),'   Student: '+(x.student||'Unknown')+' ('+(x.username||'no ID')+')','   Status: '+(x.status||'Not recorded'),'   Requested: '+dateLabel(x.created_at),''));
+     if(!rows.length)out.push('No reservations match this status.');
+     return out;
+   }
+   if(tool==='search_books'){
+     const rows=data.books||[];
+     out.push('📚 '+rows.length+' '+(rows.length===1?'book':'books')+' found.','');
+     rows.forEach((x,i)=>out.push((i+1)+'. '+(x.title||'Untitled'),'   Author: '+(x.author||'Not recorded'),'   Category: '+(x.category||'Not recorded'),'   ISBN: '+(x.isbn||'Not recorded'),'   Total copies: '+(x.total_quantity??'Not recorded'),'   Available: '+(x.available_quantity??'Not recorded'),''));
+     if(!rows.length)out.push('No matching books were found.');
+     return out;
+   }
+   if(tool==='shelf_contents'){
+     const rows=data.shelves||[];
+     out.push('🗄️ '+rows.length+' matching '+(rows.length===1?'shelf':'shelves')+'.','');
+     rows.forEach(x=>{out.push('Shelf '+(x.code||''),'Area: '+(x.area||'Not recorded'),'Description: '+(x.description||'Not recorded'),'Units on shelf: '+(x.total_units??0));
+       (x.books||[]).forEach((b,i)=>out.push('  '+(i+1)+'. '+b.title+' — '+(b.quantity_on_shelf??0)+' copies'));
+       if(!(x.books||[]).length)out.push('  No book quantities recorded on this shelf.');
+       out.push('');
+     });
+     if(!rows.length)out.push('No shelf with that code was found.');
+     return out;
+   }
+   if(tool==='find_students'){
+     const rows=data.students||[];
+     out.push('👤 '+rows.length+' '+(rows.length===1?'student':'students')+' found.','');
+     rows.forEach((x,i)=>out.push((i+1)+'. '+(x.full_name||'Unnamed student'),'   Student ID: '+(x.username||'Not recorded'),'   Database ID: '+x.id,''));
+     if(!rows.length)out.push('No matching students were found.');
+     return out;
+   }
+   if(tool==='student_record'){
+     const s=data.student||{};
+     out.push('👤 STUDENT RECORD','Name: '+(s.full_name||'Not recorded'),'Student ID: '+(s.username||'Not recorded'),'Account: '+(s.active?'Active':'Inactive'),'','BORROWING HISTORY');
+     (data.loans||[]).forEach((x,i)=>out.push((i+1)+'. '+(x.book||'Unknown book'),'   Status: '+(x.status||'Not recorded'),'   Issued: '+dateLabel(x.issued_at),'   Due: '+dateLabel(x.due_at),'   Returned: '+dateLabel(x.returned_at),'   Overdue: '+(x.overdue?'Yes':'No'),''));
+     if(!(data.loans||[]).length)out.push('No borrowing records found.');
+     out.push('RESERVATIONS');
+     (data.reservations||[]).forEach((x,i)=>out.push((i+1)+'. '+(x.book||'Unknown book')+' — '+(x.status||'Not recorded')));
+     if(!(data.reservations||[]).length)out.push('No reservations found.');
+     return out;
+   }
+   return [JSON.stringify(data,null,2)];
+ };
  const add=(text,kind)=>{
    const item=document.createElement('div');item.className='la-message '+kind;
    const bubble=document.createElement('div');bubble.className='la-bubble';bubble.textContent=text;
-   item.appendChild(bubble);messages.appendChild(item);messages.scrollTop=messages.scrollHeight;
+   item.appendChild(bubble);
+   const messages=item.parentElement;
+   return item;
  };
- const run=async(text)=>{
-   const q=text.trim();if(!q)return;
-   add(q,'user');input.value='';send.disabled=true;
-   try{
-     let tool='',args={};
-     const lower=q.toLowerCase();
-     const shelf=lower.match(/(?:shelf|rack)\s+([a-z0-9-]+)/i);
-     const student=lower.match(/(?:student|borrowed by|record for)\s+(.+)/i);
-     const book=lower.match(/(?:book|title|author)\s+(.+)/i);
-     if(/overdue|late return/.test(lower)){tool='active_loans';args={overdue_only:true,limit:50};}
-     else if(/active loans|currently issued|books on loan/.test(lower)){tool='active_loans';args={overdue_only:false,limit:50};}
-     else if(/inventory|stock summary|how many books|total copies/.test(lower)){tool='inventory_summary';}
-     else if(/pending reservations|reservations/.test(lower)){tool='reservations';args={status:'Pending',limit:50};}
-     else if(shelf){tool='shelf_contents';args={shelf_code:shelf[1].toUpperCase()};}
-     else if(student){tool='find_students';args={name:student[1].trim(),limit:10};}
-     else if(book){tool='search_books';args={query:book[1].trim(),limit:10};}
-     else if(/find|search|look up/.test(lower)){tool='search_books';args={query:q.replace(/^(please\s+)?(find|search|look up)\s+(a\s+)?(book\s+)?/i,''),limit:10};}
-     else {add('I can look up books, shelf contents, students, active loans, overdue loans, pending reservations, and inventory. Try: “find book physics”, “shelf A1”, “student Aditi Sharma”, or “show overdue loans”.','assistant');return;}
-     const response=await fetch('/api/librarian-assistant/tool',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tool,arguments:args})});
-     const payload=await response.json();
-     if(!response.ok)throw new Error(payload.detail||'The library query could not be completed.');
-     const data=payload.data;
-     if(data && data.error)throw new Error(data.error);
-     add(JSON.stringify(data,null,2),'assistant');
-   }catch(err){add('Could not complete that lookup: '+err.message,'assistant');}
-   finally{send.disabled=false;input.focus();}
- };
- form.addEventListener('submit',e=>{e.preventDefault();run(input.value);});
- root.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.prompt)));
- const close=root.querySelector('[data-assistant-close]');
- if(close)close.addEventListener('click',()=>root.hidden=true);
+ roots.forEach(root=>{
+   const form=root.querySelector('form'),input=root.querySelector('input'),messages=root.querySelector('[data-chat-messages]');
+   const send=form?.querySelector('button[type="submit"]');
+   if(!form||!input||!messages||!send)return;
+   const post=(text,kind)=>{
+     const item=document.createElement('div');item.className='la-message '+kind;
+     const bubble=document.createElement('div');bubble.className='la-bubble';bubble.textContent=text;
+     item.appendChild(bubble);messages.appendChild(item);messages.scrollTop=messages.scrollHeight;
+   };
+   const run=async text=>{
+     const q=text.trim();if(!q)return;
+     post(q,'user');input.value='';send.disabled=true;
+     try{
+       let tool='',args={};const lower=q.toLowerCase();
+       const shelf=lower.match(/(?:shelf|rack)\\s+([a-z0-9-]+)/i);
+       const student=lower.match(/(?:student|borrowed by|record for)\\s+(.+)/i);
+       const book=lower.match(/(?:book|title|author)\\s+(.+)/i);
+       if(/overdue|late return/.test(lower)){tool='active_loans';args={overdue_only:true,limit:50};}
+       else if(/active loans|currently issued|books on loan/.test(lower)){tool='active_loans';args={overdue_only:false,limit:50};}
+       else if(/inventory|stock summary|how many books|total copies/.test(lower)){tool='inventory_summary';}
+       else if(/pending reservations|reservations/.test(lower)){tool='reservations';args={status:'Pending',limit:50};}
+       else if(shelf){tool='shelf_contents';args={shelf_code:shelf[1].toUpperCase()};}
+       else if(student){tool='find_students';args={name:student[1].trim(),limit:10};}
+       else if(book){tool='search_books';args={query:book[1].trim(),limit:10};}
+       else if(/find|search|look up/.test(lower)){tool='search_books';args={query:q.replace(/^(please\\s+)?(find|search|look up)\\s+(a\\s+)?(book\\s+)?/i,''),limit:10};}
+       else {post('I can look up books, shelf contents, students, active loans, overdue loans, pending reservations and inventory. Try “find book physics”, “shelf A1”, or “show overdue loans”.','assistant');return;}
+       const response=await fetch('/api/librarian-assistant/tool',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tool,arguments:args})});
+       const payload=await response.json();
+       if(!response.ok)throw new Error(payload.detail||'The library query could not be completed.');
+       if(payload.data?.error)throw new Error(payload.data.error);
+       post(linesFor(tool,payload.data).join('\\n'),'assistant');
+     }catch(err){post('Could not complete that lookup: '+err.message,'assistant');}
+     finally{send.disabled=false;input.focus();}
+   };
+   form.addEventListener('submit',e=>{e.preventDefault();run(input.value);});
+   root.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.prompt)));
+ });
 })();
 (function(){
  const launcher=document.querySelector('[data-assistant-launcher]');
  const panel=document.querySelector('[data-assistant-panel]');
  if(!launcher||!panel)return;
  launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')panel.hidden=true;});
+ const close=panel.querySelector('[data-assistant-close]');
+ if(close)close.addEventListener('click',()=>{panel.hidden=true;launcher.setAttribute('aria-expanded','false');});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.hidden=true;launcher.setAttribute('aria-expanded','false');}});
 })();
 </script>
 
