@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}Librarian Assistant · LIBRIX{% endblock %}{% block content %}
+<div class="page-heading"><div><p class="eyebrow">LIBRARY INTELLIGENCE</p><h1>Librarian Assistant <span class="wave">✦</span></h1><p class="muted">Ask about catalogue records, shelves, students, circulation and inventory.</p></div></div>
+<div class="la-page panel"><div class="la-page-intro"><span class="la-status-dot"></span><div><b>Connected to the library database</b><small>Read-only lookups are enabled. Changes to records are not available in this phase.</small></div></div>
+<div class="la-chat la-chat-page" data-librarian-assistant><div class="la-messages" data-chat-messages><div class="la-message assistant"><div class="la-bubble">Welcome. I can retrieve live library records. Try one of the examples below, or type a lookup request.</div></div></div>
+<div class="la-prompts"><button type="button" data-prompt="Find book science">Find a book</button><button type="button" data-prompt="Show overdue loans">Overdue loans</button><button type="button" data-prompt="Show inventory summary">Inventory summary</button><button type="button" data-prompt="Show pending reservations">Pending reservations</button></div>
+<form class="la-form"><input aria-label="Ask the librarian assistant" placeholder="e.g. Find book by R.D. Sharma, or show overdue loans…" autocomplete="off"><button type="submit">Send</button></form></div></div>
+{% endblock %}
