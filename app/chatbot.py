@@ -428,6 +428,19 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
         if explicit_query:
             return _catalogue_search_response(chatbot, explicit_query)
 
+        # Treat natural-language "request/reserve/book [title]" as an explicit reservation.
+        reserve_match = re.match(r"^(?:please\\s+)?(?:request|reserve|book)\\s+(?:(?:a|an|the)\\s+)?(.+?)\\s*[.!?]*$", message, flags=re.IGNORECASE)
+        if reserve_match:
+            requested_title = reserve_match.group(1).strip().strip("\\\"' ")
+            if requested_title:
+                book, possible_matches = _unique_book_match(chatbot, requested_title)
+                if book:
+                    result = chatbot.reserve_book(book.id, student_id)
+                    return {"type": "text", "content": result["message"]}
+                if possible_matches:
+                    return {"type": "search_results", "content": f"I found multiple possible matches for **{requested_title}**. Choose the exact title first.", "books": [_chatbot_book_card(b) for b in possible_matches]}
+                return {"type": "text", "content": f"I couldn't find **{requested_title}** in the catalogue, so I haven't placed a reservation."}
+
         # Handle notification requests deterministically; do not rely on AI intent classification.
         if re.search(r"\\b(?:show|view|list|get)\\b.*\\b(?:my\\s+)?notifications?\\b|^notifications?$", message_lower):
             rows = chatbot.get_student_notifications(student_id)
