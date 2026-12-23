@@ -568,3 +568,18 @@ html[data-theme="dark"] .account-edit-form{background:#0B1E3D;border-color:#2443
 .topbar{position:relative;z-index:100;overflow:visible}
 .notification-wrap{position:relative;z-index:101}
 .notification-panel{z-index:102}
+
+
+/* Topbar notification inbox */
+.notification-items{max-height: min(390px, 62vh);overflow-y:auto;margin:0 -3px}
+.notification-item{padding:11px 5px;border-bottom:1px solid var(--line);color:var(--ink)}
+.notification-item.is-unread{background:color-mix(in srgb,var(--accent) 6%,transparent);border-radius:6px}
+.notification-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+.notification-item-top strong{font:600 12px var(--font-heading);line-height:1.4}
+.notification-item-status{flex:none;font:600 9px var(--font-body);letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+.notification-item.is-unread .notification-item-status{color:var(--accent)}
+.notification-item p{font:11px/1.5 var(--font-body);color:var(--muted);margin:5px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.notification-item-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.notification-item-bottom small{font:10px var(--font-body);color:var(--muted)}
+.notification-mark-read{border:0;background:transparent;color:var(--accent);font:600 10px var(--font-body);cursor:pointer;padding:2px 0}
+.notification-mark-read:hover{text-decoration:underline}
