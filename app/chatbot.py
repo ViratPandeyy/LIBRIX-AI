@@ -419,9 +419,9 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
 
         # Moderate age-restricted requests before intent classification or catalogue search.
         age_restricted_patterns = (
-            r"\\b18\\s*\\+\\b", r"\\b(?:adult content|explicit content|sexually explicit|porn(?:ography)?|xxx|hentai)\\b",
-            r"\\b(?:erotic|sexual roleplay|nudes?|graphic gore|extreme gore)\\b",
-            r"\\b(?:uncensored sex|explicit sexual)\\b"
+            r"\b18\s*\+\b", r"\b(?:adult content|explicit content|sexually explicit|porn(?:ography)?|xxx|hentai)\b",
+            r"\b(?:erotic|sexual roleplay|nudes?|graphic gore|extreme gore)\b",
+            r"\b(?:uncensored sex|explicit sexual)\b"
         )
         if any(re.search(pattern, message_lower) for pattern in age_restricted_patterns):
             return {
@@ -430,7 +430,7 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
             }
 
         # Keep casual games discussion age-appropriate and redirect the assistant to its library role.
-        if re.search(r"\\b(?:games?|gaming|video games?)\\b", message_lower):
+        if re.search(r"\b(?:games?|gaming|video games?)\b", message_lower):
             return {
                 "type": "text",
                 "content": "I can keep game-related conversation general and age-appropriate, but LIBRIX is primarily here for library help. I can find books about gaming, game design, or your favourite game genre."
