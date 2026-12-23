@@ -7,3 +7,4 @@ python-dotenv==1.1.0
 openpyxl==3.1.5
 itsdangerous==2.2.0
 psycopg[binary]==3.2.13
+groq>=0.31.0,<1.0
