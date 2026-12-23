@@ -370,15 +370,15 @@ def _explicit_catalogue_query(message: str) -> Optional[str]:
     text = (message or "").strip()
     patterns = [
         # Genre/category requests must come before generic "show/find books" patterns.
-        r"^(?:please\\s+)?(?:give|show|find|suggest|recommend)\\s+(?:me\\s+)?(?:some\\s+)?books?\\s+(?:of|in|from)\\s+(.+?)(?:\\s+genre)?[.!?]*$",
-        r"^(?:please\\s+)?(?:find|search(?:\\s+for)?|look\\s+for|show\\s+me|list)\\s+(?:me\\s+)?(?:(?:some|any)\\s+)?(?:books?\\s+(?:about|on|by)\\s+)?(.+)$",
-        r"^(?:books?\\s+(?:about|on|by)\\s+)(.+)$",
-        r"^(?:do you have|have you got)\\s+(?:the book\\s+)?(.+)$",
+        r"^(?:please\s+)?(?:give|show|find|suggest|recommend)\s+(?:me\s+)?(?:some\s+)?books?\s+(?:of|in|from)\s+(.+?)(?:\s+genre)?[.!?]*$",
+        r"^(?:please\s+)?(?:find|search(?:\s+for)?|look\s+for|show\s+me|list)\s+(?:me\s+)?(?:(?:some|any)\s+)?(?:books?\s+(?:about|on|by)\s+)?(.+)$",
+        r"^(?:books?\s+(?:about|on|by)\s+)(.+)$",
+        r"^(?:do you have|have you got)\s+(?:the book\s+)?(.+)$",
     ]
     for pattern in patterns:
         match = re.match(pattern, text, flags=re.IGNORECASE)
         if match:
-            query = match.group(1).strip().strip(" .,!?'\\\"")
+            query = match.group(1).strip().strip(" .,!?'\\"")
             if query and len(query) <= 180:
                 return query
     return None
@@ -437,7 +437,7 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
             return _catalogue_search_response(chatbot, explicit_query)
 
         # Treat natural-language "request/reserve/book [title]" as an explicit reservation.
-        reserve_match = re.match(r"^(?:please\\s+)?(?:request|reserve|book)\\s+(?:(?:a|an|the)\\s+)?(.+?)\\s*[.!?]*$", message, flags=re.IGNORECASE)
+        reserve_match = re.match(r"^(?:please\s+)?(?:request|reserve|book)\s+(?:(?:a|an|the)\s+)?(.+?)\s*[.!?]*$", message, flags=re.IGNORECASE)
         if reserve_match:
             requested_title = reserve_match.group(1).strip().strip("\\\"' ")
             if requested_title:
@@ -450,7 +450,7 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 return {"type": "text", "content": f"I couldn't find **{requested_title}** in the catalogue, so I haven't placed a reservation."}
 
         # Handle notification requests deterministically; do not rely on AI intent classification.
-        if re.search(r"\\b(?:show|view|list|get)\\b.*\\b(?:my\\s+)?notifications?\\b|^notifications?$", message_lower):
+        if re.search(r"\b(?:show|view|list|get)\b.*\b(?:my\s+)?notifications?\b|^notifications?$", message_lower):
             rows = chatbot.get_student_notifications(student_id)
             if not rows:
                 return {"type": "text", "content": "You have no notifications right now."}
