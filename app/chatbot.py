@@ -366,13 +366,14 @@ def _unique_book_match(chatbot, query):
 
 
 def _explicit_catalogue_query(message: str) -> Optional[str]:
-    """Extract a catalogue query only when the user clearly asks to find books."""
+    """Extract clear catalogue and genre searches before asking the AI to classify."""
     text = (message or "").strip()
     patterns = [
-        r"^(?:please\s+)?(?:can you\s+)?(?:find|search(?:\s+for)?|look\s+for|show\s+me|list)\s+(?:me\s+)?(?:(?:some|any)\s+)?(?:books?\s+(?:about|on|by)\s+)?(.+)$",
-        r"^(?:give|show|find|suggest|recommend)\\s+(?:me\\s+)?(?:some\\s+)?books?\\s+(?:of|in|from)\\s+(.+?)(?:\\s+genre)?[.!?]*$",
-        r"^(?:books?\s+(?:about|on|by)\s+)(.+)$",
-        r"^(?:do you have|have you got)\s+(?:the book\s+)?(.+)$",
+        # Genre/category requests must come before generic "show/find books" patterns.
+        r"^(?:please\\s+)?(?:give|show|find|suggest|recommend)\\s+(?:me\\s+)?(?:some\\s+)?books?\\s+(?:of|in|from)\\s+(.+?)(?:\\s+genre)?[.!?]*$",
+        r"^(?:please\\s+)?(?:find|search(?:\\s+for)?|look\\s+for|show\\s+me|list)\\s+(?:me\\s+)?(?:(?:some|any)\\s+)?(?:books?\\s+(?:about|on|by)\\s+)?(.+)$",
+        r"^(?:books?\\s+(?:about|on|by)\\s+)(.+)$",
+        r"^(?:do you have|have you got)\\s+(?:the book\\s+)?(.+)$",
     ]
     for pattern in patterns:
         match = re.match(pattern, text, flags=re.IGNORECASE)
@@ -381,7 +382,6 @@ def _explicit_catalogue_query(message: str) -> Optional[str]:
             if query and len(query) <= 180:
                 return query
     return None
-
 
 def _catalogue_search_response(chatbot, query: str) -> dict:
     """Return catalogue search results using database records only."""
