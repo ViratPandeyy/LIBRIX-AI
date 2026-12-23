@@ -416,6 +416,13 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
         chatbot = LibrixChatbot(db)
         message_lower = message.lower().strip()
 
+        # Handle simple greetings deterministically so exact inputs like "Hi" never fall through to refusal.
+        if message_lower in {"hi", "hello", "hey", "hiya", "good morning", "good afternoon", "good evening", "namaste"}:
+            return {
+                "type": "text",
+                "content": "Hello! I'm **LIBRIX Assistant**. I can help you discover books by genre, author, title or topic; get reading recommendations; check book details and availability; reserve available copies; view your loans and reservations; and manage your notifications."
+            }
+
         # Groq handles language, spelling, and conversational intent. The
         # catalogue and all transaction outcomes still come from SQL/database code.
         if isinstance(history, str):
