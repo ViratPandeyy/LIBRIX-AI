@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Notifications · LIBRIX AI{% endblock %}
+{% block content %}
+<div class="student-hero">
+  <div>
+    <p class="eyebrow">LIBRARY UPDATES</p>
+    <h1>Notifications</h1>
+    <p>Messages, announcements and important library alerts.</p>
+  </div>
+  <div class="hero-book" aria-hidden="true">♧</div>
+</div>
+
+{% if request.query_params.get('sent') %}
+<div class="success-alert">Notification sent to {{ request.query_params.get('sent') }} student(s).</div>
+{% endif %}
+
+{% if user.role in ['admin', 'librarian'] %}
+<div class="panel" style="margin-bottom:22px">
+  <div class="panel-head">
+    <div><h2>Send a student notification</h2><p class="muted">Send an in-app message. No email will be sent.</p></div>
+  </div>
+  <form method="post" action="/notifications/send" class="form-stack">
+    <label>Title<input name="title" maxlength="160" required placeholder="e.g. Library timing update"></label>
+    <label>Message<textarea name="message" rows="3" required placeholder="Write your announcement or alert..."></textarea></label>
+    <label>Send to
+      <select name="audience" id="notificationAudience">
+        <option value="all">All active students</option>
+        <option value="one">One student</option>
+        <option value="selected">Selected students</option>
+      </select>
+    </label>
+    <div id="oneStudentField" hidden>
+      <label>Student
+        <select name="student_id" data-student-search="true">
+          <option value="">Choose a student</option>
+          {% for student in students %}<option value="{{ student.id }}">{{ student.full_name }} · {{ student.username }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div id="selectedStudentsField" hidden>
+      <label>Students
+        <select name="student_ids" multiple size="5">
+          {% for student in students %}<option value="{{ student.id }}">{{ student.full_name }} · {{ student.username }}</option>{% endfor %}
+        </select>
+      </label>
+      <small class="muted">Hold Ctrl (Windows) or Command (Mac) to select multiple students.</small>
+    </div>
+    <button class="btn btn-primary" type="submit">Send notification</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="panel">
+  <div class="panel-head">
+    <div><h2>Your inbox <span class="count-pill">{{ notification_rows|length }}</span></h2><p class="muted">Newest notifications appear first.</p></div>
+    {% if notification_rows|selectattr('read_at', 'none')|list|length %}
+    <form method="post" action="/notifications/read-all"><button class="text-button" type="submit">Mark all as read</button></form>
+    {% endif %}
+  </div>
+
+  {% if notification_rows %}
+  <div class="reservation-list">
+    {% for item in notification_rows %}
+    <article class="reservation-row" style="align-items:flex-start;padding:18px 0">
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <b>{{ item.title }}</b>
+          {% if not item.read_at %}<span class="status status-issued">Unread</span>{% else %}<span class="status status-available">Read</span>{% endif %}
+        </div>
+        <p style="margin:8px 0;white-space:pre-wrap">{{ item.message }}</p>
+        <small class="muted">{{ item.created_at.strftime('%d %b %Y, %I:%M %p') if item.created_at else '' }}</small>
+      </div>
+      {% if not item.read_at %}
+      <form method="post" action="/notifications/{{ item.id }}/read">
+        <button class="text-button" type="submit">Mark as read</button>
+      </form>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state"><h3>You're all caught up</h3><p>New library alerts and announcements will appear here.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const audience=document.getElementById('notificationAudience');
+  const one=document.getElementById('oneStudentField');
+  const selected=document.getElementById('selectedStudentsField');
+  if(!audience||!one||!selected)return;
+  function update(){
+    one.hidden=audience.value!=='one';
+    selected.hidden=audience.value!=='selected';
+    const oneSelect=one.querySelector('select');
+    const selectedSelect=selected.querySelector('select');
+    if(oneSelect)oneSelect.required=audience.value==='one';
+    if(selectedSelect)selectedSelect.required=audience.value==='selected';
+  }
+  audience.addEventListener('change',update);
+  update();
+})();
+</script>
+{% endblock %}
