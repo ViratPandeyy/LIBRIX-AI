@@ -58,6 +58,10 @@
 {% include "librarian_assistant_widget.html" %}
 {% endif %}
 
+{% if user.role == 'student' and request.url.path == '/student' %}
+{% include "student_assistant_widget.html" %}
+{% endif %}
+
 </div>
 {% else %}{% block standalone %}{% endblock %}{% endif %}
 <script>
