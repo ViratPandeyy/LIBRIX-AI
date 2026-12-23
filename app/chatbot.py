@@ -378,7 +378,7 @@ def _explicit_catalogue_query(message: str) -> Optional[str]:
     for pattern in patterns:
         match = re.match(pattern, text, flags=re.IGNORECASE)
         if match:
-            query = match.group(1).strip().strip(" .,!?'\\"")
+            query = match.group(1).strip().strip(" .,!?")
             if query and len(query) <= 180:
                 return query
     return None
