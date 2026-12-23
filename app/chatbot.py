@@ -534,7 +534,7 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 return {"type": "text", "content": "I found more than one notification with that title. Please use its notification ID from your inbox."}
             return {"type": "text", "content": f"I couldn't find a notification titled '{title}' in your inbox."}
 
-        if re.search(r"\b(?:show|view|list|get)\b.*\b(?:my\s+)?notifications?\b|^notifications?$", message_lower):
+        if re.search(r"\b(?:show|view|list|get|check|read)\b.*\b(?:my\s+)?notifications?\b|\bcheck\s+(?:my\s+)?notifications?\b|^notifications?$", message_lower):
             rows = chatbot.get_student_notifications(student_id)
             if not rows:
                 return {"type": "text", "content": "You have no notifications right now."}
