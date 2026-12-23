@@ -101,6 +101,7 @@ def page(request,name,**context):
         try:
             if user.role == 'student': ensure_student_auto_notifications(notify_db, user)
             context['unread_notification_count']=notify_db.query(func.count(Notification.id)).filter(Notification.recipient_id==user.id, Notification.read_at.is_(None)).scalar() or 0
+            context['recent_notifications']=notify_db.query(Notification).filter(Notification.recipient_id==user.id).order_by(Notification.created_at.desc()).limit(6).all()
         finally: notify_db.close()
     else: context['unread_notification_count']=0
     return templates.TemplateResponse(name,{'request':request,**context})
