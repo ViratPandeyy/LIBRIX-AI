@@ -490,7 +490,50 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                     return {"type": "search_results", "content": f"I found multiple possible matches for **{requested_title}**. Choose the exact title first.", "books": [_chatbot_book_card(b) for b in possible_matches]}
                 return {"type": "text", "content": f"I couldn't find **{requested_title}** in the catalogue, so I haven't placed a reservation."}
 
-        # Handle notification requests deterministically; do not rely on AI intent classification.
+        # Handle notification actions deterministically so students can manage their own inbox.
+        mark_all_match = re.search(
+            r"\bmark\s+(?:all|every)\s+(?:of\s+)?(?:my\s+)?notifications?\s+(?:as\s+)?read\b",
+            message_lower,
+        )
+        if mark_all_match:
+            unread_rows = db.query(Notification).filter(
+                Notification.recipient_id == student_id,
+                Notification.read_at.is_(None),
+            ).all()
+            now = datetime.now()
+            for row in unread_rows:
+                row.read_at = now
+            if unread_rows:
+                db.commit()
+            return {"type": "text", "content": f"Marked {len(unread_rows)} notification(s) as read."}
+
+        mark_one_match = re.search(
+            r"\bmark\s+(?:the\s+)?(?:notification\s+)?(?:id\s*)?#?(\d+)\s+(?:as\s+)?read\b",
+            message_lower,
+        )
+        if mark_one_match:
+            result = chatbot.mark_notification_read(int(mark_one_match.group(1)), student_id)
+            return {"type": "text", "content": result["message"]}
+
+        # Also accept a notification title, e.g. "Mark Library timing update as read".
+        mark_title_match = re.search(
+            r"\bmark\s+(?:the\s+)?(.+?)\s+(?:notification\s+)?as\s+read\b",
+            message,
+            flags=re.IGNORECASE,
+        )
+        if mark_title_match:
+            title = mark_title_match.group(1).strip().strip("\\\"' ")
+            matches = db.query(Notification).filter(
+                Notification.recipient_id == student_id,
+                Notification.title.ilike(title),
+            ).order_by(Notification.created_at.desc()).all()
+            if len(matches) == 1:
+                result = chatbot.mark_notification_read(matches[0].id, student_id)
+                return {"type": "text", "content": result["message"]}
+            if len(matches) > 1:
+                return {"type": "text", "content": "I found more than one notification with that title. Please use its notification ID from your inbox."}
+            return {"type": "text", "content": f"I couldn't find a notification titled '{title}' in your inbox."}
+
         if re.search(r"\b(?:show|view|list|get)\b.*\b(?:my\s+)?notifications?\b|^notifications?$", message_lower):
             rows = chatbot.get_student_notifications(student_id)
             if not rows:
