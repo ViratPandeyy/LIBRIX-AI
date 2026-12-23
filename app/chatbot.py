@@ -462,6 +462,21 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
         if explicit_query:
             return _catalogue_search_response(chatbot, explicit_query)
 
+        # Handle explicit catalogue IDs before title matching (e.g. "Reserve book ID 4").
+        reserve_id_match = re.match(
+            r"^(?:please\s+)?(?:request|reserve|book)\s+book\s+(?:id\s*)#?(\d+)(?:\s+for\s+me)?\s*[.!?]*$",
+            message,
+            flags=re.IGNORECASE,
+        )
+        if reserve_id_match:
+            book_id = int(reserve_id_match.group(1))
+            result = chatbot.reserve_book(book_id, student_id)
+            if result.get("success"):
+                return {"type": "text", "content": result["message"]}
+            if result.get("message") == "Book not found":
+                return {"type": "text", "content": f"I couldn't find catalogue book ID {book_id}, so I haven't placed a reservation."}
+            return {"type": "text", "content": result["message"]}
+
         # Treat natural-language "request/reserve/book [title]" as an explicit reservation.
         reserve_match = re.match(r"^(?:please\s+)?(?:request|reserve|book)\s+(?:(?:a|an|the)\s+)?(.+?)(?:\s+for\s+me)?\s*[.!?]*$", message, flags=re.IGNORECASE)
         if reserve_match:
