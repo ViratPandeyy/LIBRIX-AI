@@ -370,6 +370,7 @@ def _explicit_catalogue_query(message: str) -> Optional[str]:
     text = (message or "").strip()
     patterns = [
         r"^(?:please\s+)?(?:can you\s+)?(?:find|search(?:\s+for)?|look\s+for|show\s+me|list)\s+(?:me\s+)?(?:(?:some|any)\s+)?(?:books?\s+(?:about|on|by)\s+)?(.+)$",
+        r"^(?:give|show|find|suggest|recommend)\\s+(?:me\\s+)?(?:some\\s+)?books?\\s+(?:of|in|from)\\s+(.+?)(?:\\s+genre)?[.!?]*$",
         r"^(?:books?\s+(?:about|on|by)\s+)(.+)$",
         r"^(?:do you have|have you got)\s+(?:the book\s+)?(.+)$",
     ]
