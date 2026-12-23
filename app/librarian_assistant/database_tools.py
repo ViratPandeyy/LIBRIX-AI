@@ -8,7 +8,7 @@ from datetime import datetime
 from sqlalchemy import or_, func
 from sqlalchemy.orm import joinedload
 
-from ..models import Book, BookLocation, Shelf, User, Loan, Reservation
+from ..models import Book, BookLocation, Shelf, User, Loan, Reservation, Notification
 
 
 def _date(value):
@@ -175,6 +175,63 @@ def inventory_summary(db):
     }
 
 
+
+def view_notifications(db, student_name: str = "", unread_only: bool = False, limit: int = 30):
+    """List recent in-app notifications, optionally for one student or unread only."""
+    query = db.query(Notification).join(User, Notification.recipient_id == User.id).filter(
+        User.role == "student"
+    )
+    name = (student_name or "").strip()
+    if name:
+        term = f"%{name[:120]}%"
+        matches = db.query(User).filter(
+            User.role == "student",
+            or_(User.full_name.ilike(term), User.username.ilike(term))
+        ).all()
+        if not matches:
+            return {"count": 0, "notifications": [], "message": "No matching student found."}
+        if len(matches) > 1:
+            return {"ambiguous_students": [
+                {"full_name": item.full_name, "username": item.username} for item in matches[:10]
+            ], "message": "More than one student matches. Ask the librarian to specify the student."}
+        query = query.filter(Notification.recipient_id == matches[0].id)
+    if unread_only:
+        query = query.filter(Notification.read_at.is_(None))
+    rows = query.order_by(Notification.created_at.desc()).limit(min(max(int(limit or 30), 1), 100)).all()
+    return {
+        "count": len(rows),
+        "notifications": [{
+            "notification_id": row.id,
+            "student": row.recipient.full_name if row.recipient else "Unknown student",
+            "username": row.recipient.username if row.recipient else None,
+            "title": row.title,
+            "message": row.message,
+            "created_at": _date(row.created_at),
+            "status": "Unread" if row.read_at is None else "Read",
+        } for row in rows],
+    }
+
+
+def mark_notification_read(db, notification_id: int):
+    """Mark one exact in-app notification as read."""
+    try:
+        notification_id = int(notification_id)
+    except (TypeError, ValueError):
+        return {"error": "A valid notification number is required."}
+    row = db.query(Notification).filter(Notification.id == notification_id).first()
+    if not row:
+        return {"error": "Notification not found."}
+    if row.read_at is None:
+        row.read_at = datetime.now()
+        db.commit()
+    return {
+        "success": True,
+        "title": row.title,
+        "student": row.recipient.full_name if row.recipient else "Unknown student",
+        "message": "Notification marked as read.",
+    }
+
+
 def run_read_tool(db, tool_name: str, arguments: dict):
     """Dispatch only explicitly allowlisted read-only librarian tools."""
     args = arguments if isinstance(arguments, dict) else {}
@@ -203,4 +260,8 @@ def run_read_tool(db, tool_name: str, arguments: dict):
         return reservations(db, args.get("status", "Pending"), args.get("limit", 50))
     if tool_name == "inventory_summary":
         return inventory_summary(db)
-    return {"error": "Unknown or unavailable read-only tool."}
+    if tool_name == "view_notifications":
+        return view_notifications(db, args.get("student_name", ""), _flag(args.get("unread_only", False)), _limit(args.get("limit", 30), 30))
+    if tool_name == "mark_notification_read":
+        return mark_notification_read(db, args.get("notification_id"))
+    return {"error": "Unknown or unavailable tool."}
