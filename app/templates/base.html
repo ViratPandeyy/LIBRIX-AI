@@ -58,7 +58,7 @@
 {% include "librarian_assistant_widget.html" %}
 {% endif %}
 
-{% if user.role == 'student' and request.url.path == '/student' %}
+{% if user.role == 'student' and request.url.path in ['/student', '/notifications'] %}
 {% include "student_assistant_widget.html" %}
 {% endif %}
 
