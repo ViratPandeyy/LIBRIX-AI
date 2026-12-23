@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}LIBRIX{% endblock %}</title><link rel="icon" type="image/svg+xml" href="/static/librix-mark.svg"><link rel="stylesheet" href="/static/style.css"></head>
 <body>
-<div class="librix-page-loader" id="librixPageLoader" aria-hidden="true"><div class="page-loader-book"><span></span><span></span></div><div class="page-loader-caption">OPENING YOUR LIBRARY</div></div>
+<div class="librix-page-loader" id="librixPageLoader" hidden aria-hidden="true"><div class="page-loader-book"><span></span><span></span></div><div class="page-loader-caption">OPENING YOUR LIBRARY</div></div>
 <div class="librix-intro" id="librixIntro" aria-hidden="true">
   <div class="librix-intro-mark">
     <svg viewBox="0 0 48 48" focusable="false" aria-hidden="true">
@@ -31,23 +31,33 @@
 <a class="nav-link {% if request.url.path == '/admin' %}active{% endif %}" href="/admin" title="Overview"><span class="nav-icon" aria-hidden="true">◫</span> <span>Overview</span></a>
 <a class="nav-link {% if request.url.path.startswith('/admin/users') %}active{% endif %}" href="/admin/users" title="User management"><span class="nav-icon" aria-hidden="true">♙</span> <span>User management</span></a>
 <a class="nav-link" href="/librarian" title="Library operations"><span class="nav-icon" aria-hidden="true">▤</span> <span>Library operations</span></a>
+<a class="nav-link {% if request.url.path == '/librarian/assistant' %}active{% endif %}" href="/librarian/assistant" title="Librarian Assistant"><span class="nav-icon" aria-hidden="true">✦</span> <span>Librarian Assistant</span></a>
 <a class="nav-link" href="/librarian/circulation" title="Issue & return"><span class="nav-icon" aria-hidden="true">⇄</span> <span>Issue & return</span></a>
 <a class="nav-link" href="/shelves" title="Shelves & locations"><span class="nav-icon" aria-hidden="true">▦</span> <span>Shelves & locations</span></a>
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
+<a class="nav-link {% if request.url.path.startswith('/notifications') %}active{% endif %}" href="/notifications" title="Notifications"><span class="nav-icon" aria-hidden="true">♧</span> <span>Notifications</span></a>
 {% elif user.role == 'librarian' %}
 <a class="nav-link {% if request.url.path == '/librarian' %}active{% endif %}" href="/librarian" title="Dashboard"><span class="nav-icon" aria-hidden="true">◫</span> <span>Dashboard</span></a>
+<a class="nav-link {% if request.url.path == '/librarian/assistant' %}active{% endif %}" href="/librarian/assistant" title="Librarian Assistant"><span class="nav-icon" aria-hidden="true">✦</span> <span>Librarian Assistant</span></a>
 <a class="nav-link" href="/librarian/circulation" title="Issue & return"><span class="nav-icon" aria-hidden="true">⇄</span> <span>Issue & return</span></a>
 <a class="nav-link {% if request.url.path.startswith('/books') %}active{% endif %}" href="/books" title="Book catalogue"><span class="nav-icon" aria-hidden="true">▤</span> <span>Book catalogue</span></a>
 <a class="nav-link {% if request.url.path == '/shelves' %}active{% endif %}" href="/shelves" title="Shelves & locations"><span class="nav-icon" aria-hidden="true">▦</span> <span>Shelves & locations</span></a>
 <a class="nav-link {% if request.url.path == '/shelf-audit' %}active{% endif %}" href="/shelf-audit" title="Smart shelf audit"><span class="nav-icon" aria-hidden="true">⌕</span> <span>Smart shelf audit</span></a>
 {% else %}
 <a class="nav-link {% if request.url.path == '/student' %}active{% endif %}" href="/student" title="Student home"><span class="nav-icon" aria-hidden="true">⌂</span> <span>Student home</span></a>
+<a class="nav-link {% if request.url.path.startswith('/student/assistant') %}active{% endif %}" href="/student/assistant" title="AI Assistant"><span class="nav-icon" aria-hidden="true">✦</span> <span>AI Assistant</span></a>
+<a class="nav-link {% if request.url.path.startswith('/notifications') %}active{% endif %}" href="/notifications" title="Notifications"><span class="nav-icon" aria-hidden="true">♧</span> <span>Notifications</span></a>
 {% endif %}
 
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
 </aside>
-<button class="mobile-nav-backdrop" id="mobileNavBackdrop" type="button" aria-label="Close navigation"></button><main class="main-area"><header class="topbar"><button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span></span><span></span><span></span></button><div class="topbar-heading"><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span>{% if notifications %}<span class="notification-dot"></span>{% endif %}</button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">Workspace</span></div>{% if notifications %}<div class="notification-items">{% for item in notifications %}<a class="notification-item" href="{{ item.href }}"><span class="notification-item-dot {{ item.kind }}"></span><span><b>{{ item.title }}</b><small>{{ item.detail }}</small></span></a>{% endfor %}</div>{% else %}<div class="notification-empty"><span class="notification-empty-icon">✓</span><b>You’re all caught up</b><small>No overdue loans or pending reservations need your attention.</small></div>{% endif %}<a href="/librarian/circulation" class="notification-link">Open circulation <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
+<button class="mobile-nav-backdrop" id="mobileNavBackdrop" type="button" aria-label="Close navigation"></button><main class="main-area"><header class="topbar"><button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span></span><span></span><span></span></button><div class="topbar-heading"><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span>{% if unread_notification_count %}<span class="notification-dot">{{ unread_notification_count if unread_notification_count < 100 else '99+' }}</span>{% endif %}</button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">{{ unread_notification_count }} unread</span></div><div class="notification-empty"><b>Open your notification inbox</b><small>View messages, announcements and library alerts.</small></div><a href="/notifications" class="notification-link">View all notifications <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
 <section class="content">{% block content %}{% endblock %}</section><footer>LIBRARY WORKSPACE</footer></main>
+
+{% if user.role in ['admin', 'librarian'] and request.url.path != '/librarian/assistant' %}
+{% include "librarian_assistant_widget.html" %}
+{% endif %}
+
 </div>
 {% else %}{% block standalone %}{% endblock %}{% endif %}
 <script>
@@ -90,18 +100,35 @@
  const loader=document.getElementById('librixPageLoader');
  if(!loader || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
  let pending=false;
- function show(){if(pending)return;pending=true;loader.classList.add('is-active');}
+ function show(){if(pending)return;pending=true;loader.hidden=false;loader.classList.add('is-active');}
  document.addEventListener('click',function(e){
    const link=e.target.closest('a[href]');
    if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+   if(link.hasAttribute('data-no-page-loader')) return;
    const href=link.getAttribute('href');
    if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
-   try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
+   try{
+     const dest=new URL(href,location.href);
+     const current=new URL(location.href);
+     if(dest.origin!==location.origin) return;
+     // Don't show loader for same-path navigations (only query/hash change)
+     if(dest.pathname===current.pathname && dest.hash===current.hash) return;
+   }catch(_){return;}
    show();
  },true);
  document.addEventListener('submit',function(e){
    const form=e.target;
    if(form.matches('[data-no-page-loader]') || form.target==='_blank') return;
+   if(form.closest('.chatbot-form') || form.closest('.student-search') || form.action?.includes('/student/reservations') || form.action?.includes('/reservations/')) return;
+   // Don't show loader for GET forms that stay on same path
+   if(form.method.toLowerCase()==='get'){
+     try{
+       const action=form.action || location.href;
+       const dest=new URL(action,location.href);
+       const current=new URL(location.href);
+       if(dest.pathname===current.pathname) return;
+     }catch(_){}
+   }
    show();
  },true);
  window.addEventListener('pageshow',function(){pending=false;loader.classList.remove('is-active');});
@@ -153,18 +180,35 @@
  const loader=document.getElementById('librixPageLoader');
  if(!loader || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
  let pending=false;
- function show(){if(pending)return;pending=true;loader.classList.add('is-active');}
+ function show(){if(pending)return;pending=true;loader.hidden=false;loader.classList.add('is-active');}
  document.addEventListener('click',function(e){
    const link=e.target.closest('a[href]');
    if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+   if(link.hasAttribute('data-no-page-loader')) return;
    const href=link.getAttribute('href');
    if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
-   try{const dest=new URL(href,location.href);if(dest.origin!==location.origin || dest.href===location.href)return;}catch(_){return;}
+   try{
+     const dest=new URL(href,location.href);
+     const current=new URL(location.href);
+     if(dest.origin!==location.origin) return;
+     // Don't show loader for same-path navigations (only query/hash change)
+     if(dest.pathname===current.pathname && dest.hash===current.hash) return;
+   }catch(_){return;}
    show();
  },true);
  document.addEventListener('submit',function(e){
    const form=e.target;
    if(form.matches('[data-no-page-loader]') || form.target==='_blank') return;
+   if(form.closest('.chatbot-form') || form.closest('.student-search') || form.action?.includes('/student/reservations') || form.action?.includes('/reservations/')) return;
+   // Don't show loader for GET forms that stay on same path
+   if(form.method.toLowerCase()==='get'){
+     try{
+       const action=form.action || location.href;
+       const dest=new URL(action,location.href);
+       const current=new URL(location.href);
+       if(dest.pathname===current.pathname) return;
+     }catch(_){}
+   }
    show();
  },true);
  window.addEventListener('pageshow',function(){pending=false;loader.classList.remove('is-active');});
@@ -185,6 +229,128 @@
    window.setTimeout(function(){intro.classList.add('is-leaving');},1050);
    window.setTimeout(function(){intro.remove();},1450);
  });
+})();
+</script>
+
+
+<script>
+(function(){
+ const roots=document.querySelectorAll('[data-librarian-assistant]');
+ if(!roots.length)return;
+ roots.forEach(root=>{
+   const form=root.querySelector('form'),input=form?.querySelector('input');
+   const messages=root.querySelector('[data-chat-messages]');
+   const send=form?.querySelector('button[type="submit"]');
+   const clearButton=root.querySelector('[data-clear-chat]');
+   if(!form||!input||!messages||!send)return;
+   const history=[];
+   const welcomeMarkup=messages.innerHTML;
+   const renderAssistantMarkdown=(markdown)=>{
+     const escapeHtml=(value)=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+     const inline=(value)=>{
+       let s=escapeHtml(value);
+       s=s.replace(/`([^`]+)`/g,'<code>$1</code>');
+       s=s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/__(.+?)__/g,'<strong>$1</strong>');
+       s=s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1<em>$2</em>').replace(/(^|[^_])_([^_\n]+)_(?!_)/g,'$1<em>$2</em>');
+       s=s.replace(/~~(.+?)~~/g,'<del>$1</del>');
+       return s;
+     };
+     const lines=String(markdown).replace(/\r/g,'').split('\n');
+     const html=[];let paragraph=[];let listType=null;
+     const flushParagraph=()=>{if(paragraph.length){html.push('<p>'+paragraph.map(inline).join('<br>')+'</p>');paragraph=[];}};
+     const closeList=()=>{if(listType){html.push('</'+listType+'>');listType=null;}};
+     for(const line of lines){
+       const bullet=line.match(/^\s*[-*+]\s+(.+)$/);
+       const numbered=line.match(/^\s*\d+[.)]\s+(.+)$/);
+       if(bullet||numbered){
+         flushParagraph();const next=bullet?'ul':'ol';
+         if(listType!==next){closeList();html.push('<'+next+'>');listType=next;}
+         html.push('<li>'+inline((bullet||numbered)[1])+'</li>');continue;
+       }
+       if(!line.trim()){flushParagraph();closeList();continue;}
+       closeList();
+       const heading=line.match(/^\s{0,3}(#{1,3})\s+(.+)$/);
+       if(heading){flushParagraph();const level=heading[1].length;html.push('<h'+level+'>'+inline(heading[2])+'</h'+level+'>');}
+       else paragraph.push(line);
+     }
+     flushParagraph();closeList();
+     return html.join('');
+   };
+   const post=(content,kind)=>{
+     const item=document.createElement('div');item.className='la-message '+kind;
+     const bubble=document.createElement('div');bubble.className='la-bubble';
+     if(kind==='assistant')bubble.innerHTML=renderAssistantMarkdown(String(content));
+     else bubble.textContent=content;
+     item.appendChild(bubble);messages.appendChild(item);messages.scrollTop=messages.scrollHeight;
+   };
+   const run=async text=>{
+     const q=text.trim();if(!q)return;
+     post(q,'user');input.value='';send.disabled=true;
+     try{
+       const response=await fetch('/api/librarian-assistant/chat',{
+         method:'POST',headers:{'Content-Type':'application/json'},
+         body:JSON.stringify({message:q,history:history.slice(-10)})
+       });
+       const raw=await response.text();let payload={};
+       try{payload=raw?JSON.parse(raw):{};}catch(_){throw new Error(response.ok?'The server returned an unreadable response.':'The assistant endpoint returned a page instead of JSON (HTTP '+response.status+'). Ask the site administrator to check the latest Render deployment and server logs.');}
+       if(!response.ok)throw new Error(payload.detail||'The assistant could not complete your request (HTTP '+response.status+').');
+       const reply=String(payload.reply||'I could not form a response. Please try again.');
+       history.push({role:'user',content:q},{role:'assistant',content:reply});
+       if(history.length>12)history.splice(0,history.length-12);
+       post(reply,'assistant');
+       if(payload.pending_action && ['issue_book','send_notification'].includes(payload.pending_action.action)){
+         const a=payload.pending_action;const isNotification=a.action==='send_notification';
+         const card=document.createElement('div');card.className='la-message assistant';
+         const bubble=document.createElement('div');bubble.className='la-bubble';
+         bubble.textContent=isNotification
+           ? 'Please confirm this in-app notification: "'+a.title+'" to '+(a.audience==='all'?'all active students':(a.student_names||[]).join(', '))+'. Message: '+a.message
+           : 'Please confirm this issue: '+a.book_title+' → '+a.student_name+'. Loan: '+a.loan_days+' days. Due date: '+new Date(a.due_at).toLocaleDateString();
+         const actions=document.createElement('div');actions.className='la-prompts';
+         const confirm=document.createElement('button');confirm.type='button';confirm.textContent=isNotification?'Confirm and send':'Confirm issue';
+         const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';
+         confirm.addEventListener('click',async()=>{
+           confirm.disabled=true;cancel.disabled=true;
+           try{
+             const res=await fetch('/api/librarian-assistant/confirm',{method:'POST'});
+             const data=await res.json();if(!res.ok)throw new Error(data.detail||'Could not confirm issue.');
+             post(data.message,'assistant');
+           }catch(err){post(err.message,'assistant');}
+         });
+         cancel.addEventListener('click',async()=>{
+           confirm.disabled=true;cancel.disabled=true;
+           try{
+             const res=await fetch('/api/librarian-assistant/cancel',{method:'POST'});
+             const data=await res.json();if(!res.ok)throw new Error(data.detail||'Could not cancel.');
+             post(data.message,'assistant');
+           }catch(err){post(err.message,'assistant');}
+         });
+         actions.append(confirm,cancel);bubble.appendChild(actions);card.appendChild(bubble);messages.appendChild(card);messages.scrollTop=messages.scrollHeight;
+       }
+     }catch(err){post('Could not reach the Librarian Assistant: '+err.message,'assistant');}
+     finally{send.disabled=false;input.focus();}
+   };
+   form.addEventListener('submit',e=>{e.preventDefault();run(input.value);});
+   if(clearButton)clearButton.addEventListener('click',async()=>{
+     if(!window.confirm('Delete this chat? The conversation on this screen will be cleared.'))return;
+     clearButton.disabled=true;
+     try{await fetch('/api/librarian-assistant/cancel',{method:'POST'});}catch(_){/* Local chat can still be cleared. */}
+     history.length=0;
+     messages.innerHTML=welcomeMarkup;
+     input.value='';
+     clearButton.disabled=false;
+     input.focus();
+   });
+   root.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.prompt)));
+ });
+})();
+(function(){
+ const launcher=document.querySelector('[data-assistant-launcher]');
+ const panel=document.querySelector('[data-assistant-panel]');
+ if(!launcher||!panel)return;
+ launcher.addEventListener('click',()=>{panel.hidden=!panel.hidden;launcher.setAttribute('aria-expanded',String(!panel.hidden));});
+ const close=panel.querySelector('[data-assistant-close]');
+ if(close)close.addEventListener('click',()=>{panel.hidden=true;launcher.setAttribute('aria-expanded','false');});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.hidden=true;launcher.setAttribute('aria-expanded','false');}});
 })();
 </script>
 
