@@ -333,7 +333,7 @@
          confirm.addEventListener('click',async()=>{
            confirm.disabled=true;cancel.disabled=true;
            try{
-             const res=await fetch('/api/librarian-assistant/confirm',{method:'POST'});
+             const res=await fetch('/api/librarian-assistant/confirm',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
              const data=await res.json();if(!res.ok)throw new Error(data.detail||'Could not confirm issue.');
              post(data.message,'assistant');
            }catch(err){post(err.message,'assistant');}
@@ -341,7 +341,7 @@
          cancel.addEventListener('click',async()=>{
            confirm.disabled=true;cancel.disabled=true;
            try{
-             const res=await fetch('/api/librarian-assistant/cancel',{method:'POST'});
+             const res=await fetch('/api/librarian-assistant/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
              const data=await res.json();if(!res.ok)throw new Error(data.detail||'Could not cancel.');
              post(data.message,'assistant');
            }catch(err){post(err.message,'assistant');}
