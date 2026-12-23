@@ -9,7 +9,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # environment variables take precedence over values in the local .env file.
 load_dotenv(BASE_DIR / ".env")
 
-DATABASE_URL = os.getenv("LIBRIX_DATABASE_URL", f"sqlite:///{BASE_DIR / 'librix.db'}").strip()
+DATABASE_URL = os.getenv("LIBRIX_DATABASE_URL", "").strip()
+# Never silently fall back to local SQLite in production. Render local filesystems
+# are not a reliable persistent database and can split catalogue data across instances.
+if os.getenv("LIBRIX_ENV", "").lower() == "production" and not DATABASE_URL:
+    raise RuntimeError("LIBRIX_DATABASE_URL is missing. Configure the production PostgreSQL database URL.")
+if not DATABASE_URL:
+    DATABASE_URL = f"sqlite:///{BASE_DIR / 'librix.db'}"
 # Neon commonly supplies postgresql:// URLs. Use psycopg 3 explicitly so the
 # deployment has a predictable driver rather than relying on psycopg2.
 if DATABASE_URL.startswith("postgres://"):
