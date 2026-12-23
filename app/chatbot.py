@@ -437,7 +437,7 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
             return _catalogue_search_response(chatbot, explicit_query)
 
         # Treat natural-language "request/reserve/book [title]" as an explicit reservation.
-        reserve_match = re.match(r"^(?:please\s+)?(?:request|reserve|book)\s+(?:(?:a|an|the)\s+)?(.+?)\s*[.!?]*$", message, flags=re.IGNORECASE)
+        reserve_match = re.match(r"^(?:please\s+)?(?:request|reserve|book)\s+(?:(?:a|an|the)\s+)?(.+?)(?:\s+for\s+me)?\s*[.!?]*$", message, flags=re.IGNORECASE)
         if reserve_match:
             requested_title = reserve_match.group(1).strip().strip("\\\"' ")
             if requested_title:
