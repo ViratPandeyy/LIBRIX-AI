@@ -51,7 +51,25 @@
 
 <form action="/logout" method="post" class="logout-form"><button class="nav-link logout" type="submit" title="Sign out"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign out</span></button></form>
 </aside>
-<button class="mobile-nav-backdrop" id="mobileNavBackdrop" type="button" aria-label="Close navigation"></button><main class="main-area"><header class="topbar"><button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span></span><span></span><span></span></button><div class="topbar-heading"><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span>{% if unread_notification_count %}<span class="notification-dot">{{ unread_notification_count if unread_notification_count < 100 else '99+' }}</span>{% endif %}</button><div class="notification-panel" id="notificationPanel" hidden><div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">{{ unread_notification_count }} unread</span></div><div class="notification-empty"><b>Open your notification inbox</b><small>View messages, announcements and library alerts.</small></div><a href="/notifications" class="notification-link">View all notifications <span>→</span></a></div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
+<button class="mobile-nav-backdrop" id="mobileNavBackdrop" type="button" aria-label="Close navigation"></button><main class="main-area"><header class="topbar"><button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="appSidebar"><span></span><span></span><span></span></button><div class="topbar-heading"><span class="eyebrow">WORKSPACE</span><div class="topbar-title">{{ user.full_name }}</div></div><div class="admin-chip"><div class="notification-wrap"><button class="notification-toggle" id="notificationToggle" type="button" aria-expanded="false" aria-controls="notificationPanel" aria-label="Open notifications" title="Notifications"><span class="notification-bell">♧</span>{% if unread_notification_count %}<span class="notification-dot">{{ unread_notification_count if unread_notification_count < 100 else '99+' }}</span>{% endif %}</button><div class="notification-panel" id="notificationPanel" hidden>
+<div class="notification-panel-head"><strong>Notifications</strong><span class="notification-live">{{ unread_notification_count }} unread</span></div>
+{% if recent_notifications %}
+<div class="notification-items">
+{% for item in recent_notifications %}
+<article class="notification-item {% if not item.read_at %}is-unread{% endif %}">
+<div class="notification-item-top"><strong>{{ item.title }}</strong><span class="notification-item-status">{% if item.read_at %}Read{% else %}New{% endif %}</span></div>
+<p>{{ item.message }}</p>
+<div class="notification-item-bottom"><small>{{ item.created_at.strftime('%d %b, %I:%M %p') if item.created_at else '' }}</small>
+{% if not item.read_at %}<form method="post" action="/notifications/{{ item.id }}/read"><button type="submit" class="notification-mark-read">Mark read</button></form>{% endif %}
+</div>
+</article>
+{% endfor %}
+</div>
+{% else %}
+<div class="notification-empty"><b>You're all caught up</b><small>New messages and library alerts will appear here.</small></div>
+{% endif %}
+<a href="/notifications" class="notification-link">View all notifications <span>→</span></a>
+</div></div><button class="theme-toggle" type="button" id="themeToggle" aria-label="Switch colour theme"><span id="themeIcon">◐</span><span id="themeLabel">Dark mode</span></button><span class="avatar">{{ user.full_name[:1]|upper }}</span><span>{{ user.role|title }}</span></div></header>
 <section class="content">{% block content %}{% endblock %}</section><footer>LIBRARY WORKSPACE</footer></main>
 
 {% if user.role in ['admin', 'librarian'] and request.url.path != '/librarian/assistant' %}
