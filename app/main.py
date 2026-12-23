@@ -261,12 +261,16 @@ def librarian_assistant_confirm(request: Request, db: Session = Depends(get_db),
                                 user: User = Depends(require_roles("librarian", "admin"))):
     pending = request.session.pop("librarian_pending_action", None)
     if not pending:
-        raise HTTPException(status_code=400, detail="This confirmation has expired. Please prepare the issue again.")
+        raise HTTPException(status_code=400, detail="This confirmation has expired. Please prepare the action again.")
     try:
         if pending.get("action") == "send_notification":
             from .librarian_assistant.actions import confirm_notification
             result = confirm_notification(db, pending, user)
             return {"ok": True, "message": f"Sent \"{result['title']}\" to {result['recipient_count']} student(s)."}
+        if pending.get("action") == "create_reservation":
+            from .librarian_assistant.actions import confirm_reservation
+            result = confirm_reservation(db, pending, user)
+            return {"ok": True, "message": f"Created a pending reservation for \"{result['book']}\" for {result['student']}. Reference: {result['reservation_id']}."}
         from .librarian_assistant.actions import confirm_issue
         result = confirm_issue(db, pending, user)
     except ValueError as exc:
