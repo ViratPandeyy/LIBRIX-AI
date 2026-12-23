@@ -80,3 +80,18 @@ class Reservation(Base):
     fulfilled_at = Column(DateTime(timezone=True), nullable=True)
     book = relationship("Book")
     student = relationship("User")
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("dedupe_key", name="uq_notification_dedupe_key"),)
+    id = Column(Integer, primary_key=True, index=True)
+    recipient_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    title = Column(String(160), nullable=False)
+    message = Column(Text, nullable=False)
+    kind = Column(String(20), nullable=False, default="info")
+    dedupe_key = Column(String(220), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    read_at = Column(DateTime(timezone=True), nullable=True)
+    recipient = relationship("User", foreign_keys=[recipient_id])
+    sender = relationship("User", foreign_keys=[sender_id])
