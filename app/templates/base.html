@@ -3,18 +3,6 @@
 <title>{% block title %}LIBRIX{% endblock %}</title><link rel="icon" type="image/svg+xml" href="/static/librix-mark.svg"><link rel="stylesheet" href="/static/style.css"></head>
 <body>
 <div class="librix-page-loader" id="librixPageLoader" hidden aria-hidden="true"><div class="page-loader-book"><span></span><span></span></div><div class="page-loader-caption">OPENING YOUR LIBRARY</div></div>
-<div class="librix-intro" id="librixIntro" aria-hidden="true">
-  <div class="librix-intro-mark">
-    <svg viewBox="0 0 48 48" focusable="false" aria-hidden="true">
-      <g fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M8 10h8v27H8z"/><path d="M20 10h8v27h-8z"/><path d="M31 11l6-2 9 25-6 2z"/>
-      </g>
-    </svg>
-  </div>
-  <div class="librix-intro-name">LIBRIX</div>
-  <div class="librix-intro-caption">YOUR LIBRARY, BEAUTIFULLY ORGANISED</div>
-  <div class="librix-intro-track"><span></span></div>
-</div>
 {% if request.session.get('user_id') %}
 <div class="app-shell">
 <aside class="sidebar" id="appSidebar">
@@ -197,62 +185,8 @@
  document.addEventListener('keydown',event=>{if(event.key==='Escape')close()});
 })();
 </script>
-<script>
-(function(){
- const loader=document.getElementById('librixPageLoader');
- if(!loader || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
- let pending=false;
- function show(){if(pending)return;pending=true;loader.hidden=false;loader.classList.add('is-active');}
- document.addEventListener('click',function(e){
-   const link=e.target.closest('a[href]');
-   if(!link || e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-   if(link.hasAttribute('data-no-page-loader')) return;
-   const href=link.getAttribute('href');
-   if(!href || href.startsWith('#') || href.startsWith('javascript:') || link.target==='_blank' || link.hasAttribute('download')) return;
-   try{
-     const dest=new URL(href,location.href);
-     const current=new URL(location.href);
-     if(dest.origin!==location.origin) return;
-     // Don't show loader for same-path navigations (only query/hash change)
-     if(dest.pathname===current.pathname && dest.hash===current.hash) return;
-   }catch(_){return;}
-   show();
- },true);
- document.addEventListener('submit',function(e){
-   const form=e.target;
-   if(form.matches('[data-no-page-loader]') || form.target==='_blank') return;
-   if(form.closest('.chatbot-form') || form.closest('.student-search') || form.action?.includes('/student/reservations') || form.action?.includes('/reservations/')) return;
-   // Don't show loader for GET forms that stay on same path
-   if(form.method.toLowerCase()==='get'){
-     try{
-       const action=form.action || location.href;
-       const dest=new URL(action,location.href);
-       const current=new URL(location.href);
-       if(dest.pathname===current.pathname) return;
-     }catch(_){}
-   }
-   show();
- },true);
- window.addEventListener('pageshow',function(){pending=false;loader.classList.remove('is-active');});
-})();
-</script>
-<script>
-(function(){
- const root=document.documentElement;
- const intro=document.getElementById('librixIntro');
- const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(!reduced) root.classList.add('librix-motion');
- if(!intro || reduced){if(intro)intro.remove();return;}
- let seen=false;
- try{seen=sessionStorage.getItem('librix-intro-seen')==='1';}catch(e){}
- if(seen){intro.remove();return;}
- try{sessionStorage.setItem('librix-intro-seen','1');}catch(e){}
- window.addEventListener('load',function(){
-   window.setTimeout(function(){intro.classList.add('is-leaving');},1050);
-   window.setTimeout(function(){intro.remove();},1450);
- });
-})();
-</script>
+
+
 
 
 <script>
