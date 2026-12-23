@@ -1,4 +1,4 @@
-{% if user.role == 'student' and request.url.path == '/student' %}
+{% if user.role == 'student' and request.url.path in ['/student', '/notifications'] %}
 <div class="student-assistant-widget" id="studentAssistantWidget">
   <button class="student-assistant-launcher" id="studentAssistantLauncher" type="button" aria-label="Open LIBRIX Assistant" aria-expanded="false">
     <span aria-hidden="true">✦</span><span class="student-assistant-launcher-label">Ask LIBRIX</span>
@@ -73,7 +73,7 @@
      html+='</div>';
    } else if(data.type==='notifications'){
      html+='<div class="student-assistant-results">';
-     (data.notifications||[]).forEach(n=>{html+='<div class="student-assistant-notice"><b>'+escapeHtml(n.title)+'</b><div>'+escapeHtml(n.message)+'</div><small>'+escapeHtml(n.created_at)+' · '+(n.is_read?'Read':'Unread')+'</small><button type="button" data-notification-read="'+Number(n.id)+'" '+(n.is_read?'disabled':'')+'>'+(n.is_read?'Already read':'Mark as read')+'</button></div>'});
+     (data.notifications||[]).forEach(n=>{html+='<div class="student-assistant-notice"><b>'+escapeHtml(n.title)+'</b><div>'+escapeHtml(n.message)+'</div><small>Notification #'+Number(n.id)+' · '+escapeHtml(n.created_at)+' · '+(n.is_read?'Read':'Unread')+'</small><button type="button" data-notification-read="'+Number(n.id)+'" '+(n.is_read?'disabled':'')+'>'+(n.is_read?'Already read':'Mark as read')+'</button></div>'});
      html+='</div>';
    }
    return html;
