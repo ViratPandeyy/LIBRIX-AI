@@ -428,6 +428,17 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
         if explicit_query:
             return _catalogue_search_response(chatbot, explicit_query)
 
+        # Handle notification requests deterministically; do not rely on AI intent classification.
+        if re.search(r"\\b(?:show|view|list|get)\\b.*\\b(?:my\\s+)?notifications?\\b|^notifications?$", message_lower):
+            rows = chatbot.get_student_notifications(student_id)
+            if not rows:
+                return {"type": "text", "content": "You have no notifications right now."}
+            items = [{"id": row.id, "title": row.title, "message": row.message,
+                      "created_at": row.created_at.strftime("%d %b %Y, %I:%M %p") if row.created_at else "",
+                      "is_read": row.read_at is not None} for row in rows]
+            unread = sum(1 for row in rows if row.read_at is None)
+            return {"type": "notifications", "content": f"You have {unread} unread notification(s).", "notifications": items}
+
         # A short title, author, or ISBN entered alone is also a catalogue search.
         bare_matches = _bare_title_matches(chatbot, message)
         if bare_matches:
