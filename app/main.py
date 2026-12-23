@@ -311,8 +311,31 @@ async def store_book_cover(upload:UploadFile|None):
     signatures={"image/jpeg":data.startswith(b"\xff\xd8\xff"),"image/png":data.startswith(b"\x89PNG\r\n\x1a\n"),"image/webp":data.startswith(b"RIFF") and data[8:12]==b"WEBP"}
     mime=upload.content_type or ""
     if not signatures.get(mime,False): raise HTTPException(400,"Upload a valid JPG, PNG or WebP cover image.")
-    ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[mime]
-    # Store the small cover as a data URL in the database so it survives Render restarts/deploys.
+
+    # Production uploads go to Cloudinary so image bytes are not stored/transferred through Neon.
+    try:
+        import cloudinary
+        import cloudinary.uploader
+        cloudinary.config(secure=True)
+        config=cloudinary.config()
+        if config.cloud_name and config.api_key and config.api_secret:
+            result=cloudinary.uploader.upload(
+                io.BytesIO(data),
+                folder="librix/books",
+                resource_type="image",
+                use_filename=False,
+                unique_filename=True,
+            )
+            return result["secure_url"]
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception("Cloudinary book image upload failed")
+        raise HTTPException(503,"Book image hosting is temporarily unavailable. Please try again.")
+
+    if IS_PRODUCTION:
+        raise HTTPException(503,"Cloudinary is not configured. Ask the administrator to add Cloudinary credentials in Render.")
+    # Local development fallback only; production must use Cloudinary.
     return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
 
 @app.post("/books/new")
