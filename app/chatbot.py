@@ -424,6 +424,13 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 "content": "Hello! I'm **LIBRIX Assistant**. I can help you discover books by genre, author, title or topic; get reading recommendations; check book details and availability; reserve available copies; view your loans and reservations; and manage your notifications."
             }
 
+        # Handle brief social conversation politely while keeping the assistant library-focused.
+        if re.fullmatch(r"(?:how are you|how are you doing|how's it going|hows it going|what's up|whats up|are you okay)[?.! ]*", message_lower):
+            return {
+                "type": "text",
+                "content": "I'm doing well, thanks for asking! I'm ready to help you find books, explore genres, check availability, or manage your library account."
+            }
+
         # Groq handles language, spelling, and conversational intent. The
         # catalogue and all transaction outcomes still come from SQL/database code.
         if isinstance(history, str):
