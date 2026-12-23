@@ -2,7 +2,7 @@
 import re
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_
-from ..models import Book, BookLocation, User, Loan, Notification
+from ..models import Book, BookLocation, User, Loan, Notification, Reservation
 
 
 def prepare_issue(db, book_query: str, student_query: str, loan_days: int = 14):
@@ -164,3 +164,63 @@ def confirm_notification(db, action, librarian):
         raise
     return {"title": title, "recipient_count": len(targets),
             "audience": audience, "student_names": [student.full_name for student in targets]}
+
+
+def prepare_reservation(db, book_query: str, student_query: str):
+    """Validate and stage a reservation; librarian confirmation is required."""
+    book_query = (book_query or "").strip()
+    student_query = (student_query or "").strip()
+    if len(book_query) < 2 or len(student_query) < 2:
+        return {"error": "I need both a book title and the student's name."}
+    term = f"%{book_query[:120]}%"
+    books = db.query(Book).filter(Book.title.ilike(term)).order_by(Book.title).limit(6).all()
+    if len(books) != 1:
+        return {"error": "I couldn't identify one exact book. Please provide a more specific title.",
+                "matches": [{"title": b.title, "author": b.author, "available": b.available_quantity} for b in books]}
+    student_term = f"%{student_query[:120]}%"
+    students = db.query(User).filter(
+        User.role == "student", User.is_active == 1,
+        or_(User.full_name.ilike(student_term), User.username.ilike(student_term))
+    ).order_by(User.full_name).limit(6).all()
+    if len(students) != 1:
+        return {"error": "I couldn't identify one exact active student. Please provide the student's full name or username.",
+                "matches": [{"full_name": s.full_name, "username": s.username} for s in students]}
+    book, student = books[0], students[0]
+    if book.available_quantity <= 0:
+        return {"error": f'"{book.title}" has no available copies, so a reservation cannot be placed.'}
+    existing = db.query(Reservation).filter(
+        Reservation.book_id == book.id, Reservation.student_id == student.id,
+        Reservation.status == "Pending"
+    ).first()
+    if existing:
+        return {"error": f'{student.full_name} already has a pending reservation for "{book.title}".'}
+    return {"pending_action": {
+        "action": "create_reservation", "book_id": book.id, "student_id": student.id,
+        "book_title": book.title, "student_name": student.full_name
+    }}
+
+
+def confirm_reservation(db, action, librarian):
+    """Create a prepared reservation after explicit librarian confirmation."""
+    if not isinstance(action, dict) or action.get("action") != "create_reservation":
+        raise ValueError("No valid pending reservation was found. Please prepare it again.")
+    book = db.query(Book).filter(Book.id == action.get("book_id")).with_for_update().first()
+    student = db.query(User).filter_by(id=action.get("student_id"), role="student", is_active=1).first()
+    if not book or not student:
+        raise ValueError("The selected book or active student account no longer exists.")
+    if book.available_quantity <= 0:
+        raise ValueError("No copies are currently available. The reservation was not created.")
+    existing = db.query(Reservation).filter(
+        Reservation.book_id == book.id, Reservation.student_id == student.id,
+        Reservation.status == "Pending"
+    ).first()
+    if existing:
+        raise ValueError("This student already has a pending reservation for this book.")
+    reservation = Reservation(book_id=book.id, student_id=student.id, status="Pending")
+    db.add(reservation)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"book": book.title, "student": student.full_name, "reservation_id": reservation.id}
