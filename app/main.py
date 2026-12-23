@@ -1,5 +1,6 @@
-import io, os, base64
-from datetime import datetime
+import io, os, base64, re, logging
+from difflib import SequenceMatcher
+from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 from dotenv import load_dotenv
@@ -13,10 +14,13 @@ from starlette.middleware.sessions import SessionMiddleware
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from .database import Base, engine, get_db, SessionLocal
-from .models import Book, BookLocation, Shelf, User, Loan, Reservation
+from .models import Book, BookLocation, Shelf, User, Loan, Reservation, Notification
 from .security import hash_password, verify_password
 from .isbn_utils import isbn_variants
 from .circulation import router as circulation_router
+from .chatbot import process_chatbot_message
+from .librarian_assistant.database_tools import run_read_tool
+from .librarian_assistant.ai import process_librarian_message
 
 load_dotenv(); BASE_DIR=Path(__file__).resolve().parent.parent
 Base.metadata.create_all(bind=engine)
@@ -31,6 +35,9 @@ try:
         elif engine.dialect.name == "postgresql":
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE books ALTER COLUMN cover_url TYPE TEXT"))
+        if "spine_image_url" not in book_columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE books ADD COLUMN spine_image_url TEXT"))
 except Exception:
     # Startup should still expose the underlying migration error in deployment logs.
     raise
@@ -67,38 +74,36 @@ def require_roles(*roles):
         if user.role not in roles:raise HTTPException(status_code=303,headers={"Location":role_home(user.role)})
         return user
     return checker
+def ensure_student_auto_notifications(db, student):
+    today = datetime.now().date()
+    loans = db.query(Loan).options(joinedload(Loan.book)).filter(Loan.student_id == student.id, Loan.status == 'Active').all()
+    for loan in loans:
+        if not loan.due_at: continue
+        days = (loan.due_at.date() - today).days
+        if days < 0:
+            title, message, kind, key = 'Book overdue', f'{loan.book.title} is overdue. Please return it to the library.', 'warning', f'loan:{loan.id}:overdue'
+        elif days <= 2:
+            title, message, kind, key = 'Return reminder', f"{loan.book.title} is due on {loan.due_at.strftime('%d %b %Y')}.", 'info', f'loan:{loan.id}:due-soon'
+        else: continue
+        exists = db.query(Notification.id).filter_by(recipient_id=student.id, dedupe_key=key).first()
+        if not exists: db.add(Notification(recipient_id=student.id, title=title, message=message, kind=kind, dedupe_key=key))
+    reservations = db.query(Reservation).options(joinedload(Reservation.book)).filter(Reservation.student_id == student.id, Reservation.status != 'Pending').all()
+    for reservation in reservations:
+        key = f'reservation:{reservation.id}:{reservation.status.lower()}'
+        if not db.query(Notification.id).filter_by(recipient_id=student.id, dedupe_key=key).first():
+            db.add(Notification(recipient_id=student.id, title='Reservation update', message=f'{reservation.book.title}: your reservation is {reservation.status.lower()}.', kind='info', dedupe_key=key))
+    db.commit()
+
 def page(request,name,**context):
-    user=context.get("user")
-    notifications=[]
+    user=context.get('user')
     if user:
         notify_db=SessionLocal()
         try:
-            if user.role in ("admin","librarian"):
-                active=notify_db.query(Loan).options(joinedload(Loan.book),joinedload(Loan.student)).filter(Loan.status=="Active").order_by(Loan.due_at.asc()).limit(100).all()
-                for loan in active:
-                    if loan.due_at and loan.due_at.date() < datetime.now().date():
-                        notifications.append({"title":"Overdue book","detail":f"{loan.book.title} is overdue for {loan.student.full_name}.","href":"/librarian/circulation","kind":"warning"})
-                        if len(notifications)>=4: break
-                pending=notify_db.query(Reservation).options(joinedload(Reservation.book),joinedload(Reservation.student)).filter(Reservation.status=="Pending").order_by(Reservation.created_at.asc()).limit(4).all()
-                for reservation in pending:
-                    notifications.append({"title":"Pending reservation","detail":f"{reservation.book.title} requested by {reservation.student.full_name}.","href":"/librarian/circulation","kind":"info"})
-                    if len(notifications)>=6: break
-            elif user.role == "student":
-                student_loans=notify_db.query(Loan).options(joinedload(Loan.book)).filter(Loan.student_id==user.id,Loan.status=="Active").order_by(Loan.due_at.asc()).limit(8).all()
-                for loan in student_loans:
-                    if loan.due_at and loan.due_at.date() < datetime.now().date():
-                        notifications.append({"title":"Book overdue","detail":f"Please return {loan.book.title} as soon as possible.","href":"/student","kind":"warning"})
-                    elif loan.due_at and (loan.due_at.date()-datetime.now().date()).days <= 2:
-                        notifications.append({"title":"Return reminder","detail":f"{loan.book.title} is due on {loan.due_at.strftime('%d %b %Y')}.","href":"/student","kind":"info"})
-                recent_reservations=notify_db.query(Reservation).options(joinedload(Reservation.book)).filter(Reservation.student_id==user.id).order_by(Reservation.created_at.desc()).limit(4).all()
-                for reservation in recent_reservations:
-                    if reservation.status != "Pending":
-                        notifications.append({"title":"Reservation update","detail":f"{reservation.book.title}: {reservation.status.lower()}.","href":"/student","kind":"info"})
-        finally:
-            notify_db.close()
-    context["notifications"]=notifications
-    return templates.TemplateResponse(name,{"request":request,**context})
-
+            if user.role == 'student': ensure_student_auto_notifications(notify_db, user)
+            context['unread_notification_count']=notify_db.query(func.count(Notification.id)).filter(Notification.recipient_id==user.id, Notification.read_at.is_(None)).scalar() or 0
+        finally: notify_db.close()
+    else: context['unread_notification_count']=0
+    return templates.TemplateResponse(name,{'request':request,**context})
 def seed_admin():
     db=SessionLocal()
     try:
@@ -189,6 +194,11 @@ def student_portal(request:Request,q:str="",db:Session=Depends(get_db),user:User
     for b in books:b.issued_quantity=db.query(func.count(Loan.id)).filter_by(book_id=b.id,status="Active").scalar() or 0
     return page(request,"student.html",user=user,books=books,q=q,my_loans=my_loans,my_reservations=my_reservations)
 
+@app.get("/student/assistant",response_class=HTMLResponse)
+def student_assistant_page(request:Request,user:User=Depends(require_roles("student"))):
+    """Dedicated full-page assistant, restricted to authenticated students."""
+    return page(request,"student_chatbot.html",user=user)
+
 @app.get("/librarian",response_class=HTMLResponse)
 def librarian_portal(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("librarian","admin"))):
     title_count=db.query(func.count(Book.id)).scalar() or 0; total=db.query(func.coalesce(func.sum(Book.total_quantity),0)).scalar() or 0
@@ -198,6 +208,85 @@ def librarian_portal(request:Request,db:Session=Depends(get_db),user:User=Depend
     recent=db.query(Book).order_by(Book.id.desc()).limit(6).all()
     for b in recent:b.issued_quantity=db.query(func.count(Loan.id)).filter_by(book_id=b.id,status="Active").scalar() or 0
     return page(request,"dashboard.html",user=user,title_count=title_count,copy_count=total,available=available,issued=issued,missing=unavailable,recent=recent)
+
+@app.post("/api/librarian-assistant/tool")
+def librarian_assistant_tool(payload: dict = Body(...), db: Session = Depends(get_db),
+                             user: User = Depends(require_roles("librarian", "admin"))):
+    """Execute one allowlisted read-only librarian assistant database query."""
+    tool_name = str(payload.get("tool", "")).strip()
+    arguments = payload.get("arguments", {})
+    if not isinstance(arguments, dict):
+        raise HTTPException(status_code=400, detail="Tool arguments must be an object.")
+    result = run_read_tool(db, tool_name, arguments)
+    return {"ok": "error" not in result, "tool": tool_name, "data": result}
+
+
+
+
+@app.post("/api/librarian-assistant/chat")
+def librarian_assistant_chat(request: Request, payload: dict = Body(...), db: Session = Depends(get_db),
+                             user: User = Depends(require_roles("librarian", "admin"))):
+    """Natural-language librarian assistant; database access remains read-only."""
+    message = str(payload.get("message", "")).strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Enter a message.")
+    if len(message) > 2000:
+        raise HTTPException(status_code=400, detail="Message is too long. Keep it under 2,000 characters.")
+    history = payload.get("history", [])
+    if not isinstance(history, list):
+        history = []
+    try:
+        result = process_librarian_message(db, message, history)
+        if isinstance(result, dict):
+            reply = str(result.get("reply", ""))
+            pending = result.get("pending_action")
+            if isinstance(pending, dict):
+                request.session["librarian_pending_action"] = pending
+            else:
+                request.session.pop("librarian_pending_action", None)
+        else:
+            reply = str(result)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except Exception:
+        logging.exception("Librarian Assistant Groq request failed")
+        raise HTTPException(status_code=503, detail="The AI service is temporarily unavailable. Please try again.")
+    return {"ok": True, "reply": reply,
+            "pending_action": request.session.get("librarian_pending_action")}
+
+
+@app.post("/api/librarian-assistant/confirm")
+def librarian_assistant_confirm(request: Request, db: Session = Depends(get_db),
+                                user: User = Depends(require_roles("librarian", "admin"))):
+    pending = request.session.pop("librarian_pending_action", None)
+    if not pending:
+        raise HTTPException(status_code=400, detail="This confirmation has expired. Please prepare the issue again.")
+    try:
+        if pending.get("action") == "send_notification":
+            from .librarian_assistant.actions import confirm_notification
+            result = confirm_notification(db, pending, user)
+            return {"ok": True, "message": f"Sent \"{result['title']}\" to {result['recipient_count']} student(s)."}
+        from .librarian_assistant.actions import confirm_issue
+        result = confirm_issue(db, pending, user)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception:
+        db.rollback()
+        logging.exception("Librarian Assistant action confirmation failed")
+        raise HTTPException(status_code=500, detail="The requested action could not be completed. No success was reported.")
+    return {"ok": True, "message": f"Issued \"{result['book']}\" to {result['student']}. Due date: {result['due_at'][:10]}."}
+
+
+@app.post("/api/librarian-assistant/cancel")
+def librarian_assistant_cancel(request: Request, user: User = Depends(require_roles("librarian", "admin"))):
+    request.session.pop("librarian_pending_action", None)
+    return {"ok": True, "message": "Pending issue cancelled. No library record was changed."}
+
+
+@app.get("/librarian/assistant", response_class=HTMLResponse)
+def librarian_assistant_page(request: Request, user: User = Depends(require_roles("admin", "librarian"))):
+    return page(request, "librarian_assistant.html", user=user)
 
 @app.get("/books",response_class=HTMLResponse)
 def books_page(request:Request,q:str="",db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
@@ -222,16 +311,18 @@ async def store_book_cover(upload:UploadFile|None):
     return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
 
 @app.post("/books/new")
-async def create_book(request:Request,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),total_copies:int=Form(1),shelf_id:str=Form(""),cover:UploadFile|None=File(None),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+async def create_book(request:Request,title:str=Form(...),author:str=Form("Unknown"),isbn:str=Form(""),publisher:str=Form(""),category:str=Form(""),publication_year:str=Form(""),language:str=Form("English"),description:str=Form(""),total_copies:int=Form(1),shelf_id:str=Form(""),cover:UploadFile|None=File(None),spine:UploadFile|None=File(None),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     shelves=db.query(Shelf).order_by(Shelf.code).all()
     if not 1<=total_copies<=500:return page(request,"book_form.html",user=user,book=None,shelves=shelves,error="Quantity must be between 1 and 500.")
     cover_url=await store_book_cover(cover)
+    spine_image_url=await store_book_cover(spine)
     clean_isbn=isbn.strip() or None; existing=find_book_by_isbn(db,clean_isbn) if clean_isbn else None
     if existing:
         existing.total_quantity+=total_copies;existing.available_quantity+=total_copies;book=existing
         if cover_url: existing.cover_url=cover_url
+        if spine_image_url: existing.spine_image_url=spine_image_url
     else:
-        book=Book(title=title.strip(),author=author.strip() or "Unknown",isbn=clean_isbn,publisher=publisher.strip() or None,category=category.strip() or None,publication_year=int(publication_year) if publication_year.strip().isdigit() else None,language=language.strip() or "English",description=description.strip() or None,cover_url=cover_url,total_quantity=total_copies,available_quantity=total_copies)
+        book=Book(title=title.strip(),author=author.strip() or "Unknown",isbn=clean_isbn,publisher=publisher.strip() or None,category=category.strip() or None,publication_year=int(publication_year) if publication_year.strip().isdigit() else None,language=language.strip() or "English",description=description.strip() or None,cover_url=cover_url,spine_image_url=spine_image_url,total_quantity=total_copies,available_quantity=total_copies)
         db.add(book);db.flush()
     if shelf_id.strip().isdigit():
         sid=int(shelf_id);shelf=db.get(Shelf,sid)
@@ -284,16 +375,146 @@ def delete_book(book_id:int,db:Session=Depends(get_db),user:User=Depends(require
 
 @app.get("/shelves",response_class=HTMLResponse)
 def shelves_page(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
-    shelves=db.query(Shelf).options(joinedload(Shelf.stock)).order_by(Shelf.code).all()
-    return page(request,"shelves.html",user=user,shelves=shelves)
+    shelves=db.query(Shelf).options(joinedload(Shelf.stock).joinedload(BookLocation.book)).order_by(Shelf.code).all()
+    books=db.query(Book).order_by(Book.title).all()
+    return page(request,"shelves.html",user=user,shelves=shelves,books=books)
 @app.post("/shelves")
 def create_shelf(code:str=Form(...),area:str=Form(""),description:str=Form(""),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     code=code.strip().upper()
     if not code or db.query(Shelf).filter_by(code=code).first():return RedirectResponse("/shelves?error=duplicate",status_code=303)
     db.add(Shelf(code=code,area=area.strip() or None,description=description.strip() or None));db.commit();return RedirectResponse("/shelves",status_code=303)
+@app.post("/shelves/{shelf_id}/edit")
+def edit_shelf(shelf_id:int,code:str=Form(...),area:str=Form(""),description:str=Form(""),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    shelf=db.get(Shelf,shelf_id)
+    if not shelf: raise HTTPException(404,"Shelf not found")
+    clean=code.strip().upper()
+    if not clean: raise HTTPException(400,"Shelf code is required")
+    if db.query(Shelf).filter(Shelf.code==clean,Shelf.id!=shelf_id).first(): return RedirectResponse("/shelves?error=duplicate",status_code=303)
+    shelf.code=clean; shelf.area=area.strip() or None; shelf.description=description.strip() or None; db.commit()
+    return RedirectResponse("/shelves?updated=1",status_code=303)
+
+@app.post("/shelves/{shelf_id}/delete")
+def delete_shelf(shelf_id:int,db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    shelf=db.get(Shelf,shelf_id)
+    if not shelf: raise HTTPException(404,"Shelf not found")
+    if db.query(BookLocation.id).filter(BookLocation.shelf_id==shelf_id,BookLocation.quantity>0).first(): return RedirectResponse("/shelves?error=stock",status_code=303)
+    db.delete(shelf); db.commit(); return RedirectResponse("/shelves?deleted=1",status_code=303)
+
+@app.post("/shelves/move-stock")
+def move_shelf_stock(book_id:int=Form(...),from_shelf_id:int=Form(...),to_shelf_id:int=Form(...),quantity:int=Form(...),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    if quantity<1 or quantity>500 or from_shelf_id==to_shelf_id: return RedirectResponse("/shelves?error=move",status_code=303)
+    source=db.query(BookLocation).filter_by(book_id=book_id,shelf_id=from_shelf_id).with_for_update().first()
+    if not source or not db.get(Shelf,to_shelf_id) or not db.get(Book,book_id) or source.quantity<quantity: return RedirectResponse("/shelves?error=move",status_code=303)
+    target=db.query(BookLocation).filter_by(book_id=book_id,shelf_id=to_shelf_id).with_for_update().first()
+    source.quantity-=quantity
+    if target: target.quantity+=quantity
+    else: db.add(BookLocation(book_id=book_id,shelf_id=to_shelf_id,quantity=quantity))
+    if source.quantity==0: db.delete(source)
+    db.commit(); return RedirectResponse("/shelves?moved=1",status_code=303)
+
+@app.get("/notifications",response_class=HTMLResponse)
+def notifications_page(request:Request,db:Session=Depends(get_db),user:User=Depends(require_user)):
+    rows=db.query(Notification).filter(Notification.recipient_id==user.id).order_by(Notification.created_at.desc()).limit(200).all()
+    students=db.query(User).filter(User.role=="student",User.is_active==1).order_by(User.full_name).all() if user.role in ("admin","librarian") else []
+    return page(request,"notifications.html",user=user,notification_rows=rows,students=students)
+
+@app.post("/notifications/send")
+def send_notification(title:str=Form(...),message:str=Form(...),audience:str=Form("all"),student_id:str=Form(""),student_ids:list[int]=Form([]),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    title=title.strip()[:160]; message=message.strip()
+    if not title or not message: raise HTTPException(400,"Title and message are required")
+    if audience=="one":
+        target=db.query(User).filter_by(id=int(student_id or 0),role="student",is_active=1).first()
+        if not target: raise HTTPException(400,"Choose an active student")
+        targets=[target]
+    elif audience=="selected":
+        if not student_ids: raise HTTPException(400,"Select at least one student")
+        targets=db.query(User).filter(User.id.in_(student_ids),User.role=="student",User.is_active==1).all()
+        if len(targets)!=len(set(student_ids)): raise HTTPException(400,"One or more selected students are unavailable")
+    elif audience=="all": targets=db.query(User).filter_by(role="student",is_active=1).all()
+    else: raise HTTPException(400,"Invalid audience")
+    db.add_all([Notification(recipient_id=t.id,sender_id=user.id,title=title,message=message,kind="info") for t in targets]); db.commit()
+    return RedirectResponse("/notifications?sent="+str(len(targets)),status_code=303)
+
+@app.post("/notifications/{notification_id}/read")
+def mark_notification_read(notification_id:int,db:Session=Depends(get_db),user:User=Depends(require_user)):
+    item=db.query(Notification).filter_by(id=notification_id,recipient_id=user.id).first()
+    if not item: raise HTTPException(404,"Notification not found")
+    if not item.read_at: item.read_at=datetime.now(); db.commit()
+    return RedirectResponse("/notifications",status_code=303)
+
+@app.post("/notifications/read-all")
+def mark_all_notifications_read(db:Session=Depends(get_db),user:User=Depends(require_user)):
+    db.query(Notification).filter(Notification.recipient_id==user.id,Notification.read_at.is_(None)).update({Notification.read_at:datetime.now()},synchronize_session=False)
+    db.commit(); return RedirectResponse("/notifications",status_code=303)
+
 @app.get("/shelf-audit",response_class=HTMLResponse)
 def shelf_audit_page(request:Request,db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     return page(request,"shelf_audit.html",user=user,shelves=db.query(Shelf).order_by(Shelf.code).all())
+
+@app.post("/shelf-audit/apply")
+def apply_shelf_audit(payload:dict=Body(...),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    try: shelf_id=int(payload.get("shelf_id",0))
+    except (TypeError,ValueError): raise HTTPException(400,"Choose a valid shelf.")
+    shelf=db.get(Shelf,shelf_id)
+    if not shelf: raise HTTPException(404,"Shelf not found.")
+    raw=payload.get("isbns",[])
+    if not isinstance(raw,list) or len(raw)>5000: raise HTTPException(400,"Invalid scan list.")
+    scanned={}
+    for value in raw:
+        book=find_book_by_isbn(db,str(value or "").strip())
+        if book: scanned[book.id]=scanned.get(book.id,0)+1
+    if not scanned: raise HTTPException(400,"No scanned ISBNs matched the catalogue, so no shelf changes were made.")
+    existing=db.query(BookLocation).filter_by(shelf_id=shelf.id).with_for_update().all()
+    old={loc.book_id:loc for loc in existing}
+    affected=set(old)|set(scanned)
+    for book_id in affected:
+        book=db.query(Book).filter_by(id=book_id).with_for_update().first()
+        if not book: continue
+        other_total=db.query(func.coalesce(func.sum(BookLocation.quantity),0)).filter(BookLocation.book_id==book_id,BookLocation.shelf_id!=shelf.id).scalar() or 0
+        new_qty=scanned.get(book_id,0)
+        if other_total+new_qty>book.available_quantity: raise HTTPException(409,"Approved shelf count would exceed available inventory for "+book.title)
+    for book_id in affected:
+        qty=scanned.get(book_id,0); loc=old.get(book_id)
+        if qty>0:
+            if loc: loc.quantity=qty
+            else: db.add(BookLocation(book_id=book_id,shelf_id=shelf.id,quantity=qty))
+        elif loc: db.delete(loc)
+    db.commit()
+    return {"updated":len(affected),"message":"Approved shelf quantities have been saved. Total book inventory was not changed."}
+
+@app.post("/shelf-audit/vision")
+def compare_shelf_vision(payload:dict=Body(...),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
+    """Match browser OCR text against catalogue titles; librarian confirms visual references."""
+    try: shelf_id=int(payload.get("shelf_id",0))
+    except (TypeError,ValueError): raise HTTPException(400,"Choose a valid shelf.")
+    shelf=db.get(Shelf,shelf_id)
+    if not shelf: raise HTTPException(404,"Shelf not found.")
+    raw_text=str(payload.get("text",""))[:12000]
+    if not raw_text.strip(): raise HTTPException(400,"No readable spine text was detected.")
+    normalize=lambda value: re.sub(r"[^a-z0-9 ]"," ",str(value or "").lower()).strip()
+    text_norm=normalize(raw_text)
+    text_tokens=set(text_norm.split())
+    books=db.query(Book).order_by(Book.title.asc()).all()
+    matches=[]
+    for book in books:
+        title_norm=normalize(book.title)
+        title_tokens=[t for t in title_norm.split() if len(t)>1]
+        if not title_tokens: continue
+        coverage=sum(1 for t in title_tokens if t in text_tokens)/len(title_tokens)
+        ratio=SequenceMatcher(None,title_norm,text_norm).ratio()
+        author_tokens=[t for t in normalize(book.author).split() if len(t)>2]
+        author_bonus=0.08 if author_tokens and sum(1 for t in author_tokens if t in text_tokens)/len(author_tokens)>=0.5 else 0
+        score=min(1.0,max(coverage,ratio)+author_bonus)
+        if score>=0.48:
+            matches.append({"book_id":book.id,"title":book.title,"author":book.author,"score":round(score,2),"spine_image_url":book.spine_image_url,"isbn":book.isbn or ""})
+    matches.sort(key=lambda item:item["score"],reverse=True)
+    expected_rows=(db.query(BookLocation.book_id,func.sum(BookLocation.quantity)).filter(BookLocation.shelf_id==shelf.id,BookLocation.quantity>0).group_by(BookLocation.book_id).all())
+    expected=[{"book_id":bid,"title":db.get(Book,bid).title,"quantity":int(qty)} for bid,qty in expected_rows if db.get(Book,bid)]
+    matched_ids={item["book_id"] for item in matches}
+    not_detected=[item for item in expected if item["book_id"] not in matched_ids]
+    return {"shelf":shelf.code,"matches":matches[:40],"expected":expected,"not_detected_review_only":not_detected,
+            "note":"OCR and title matching are suggestions only. Compare each result with its saved spine photo and confirm manually; books not detected are not automatically marked missing."}
+
 @app.post("/shelf-audit/compare")
 def compare_shelf_audit(payload:dict=Body(...),db:Session=Depends(get_db),user:User=Depends(require_roles("admin","librarian"))):
     try:shelf_id=int(payload.get("shelf_id",0))
@@ -337,5 +558,32 @@ def export_excel(db:Session=Depends(get_db),user:User=Depends(require_roles("adm
         letter=col[0].column_letter;ws.column_dimensions[letter].width=min(max(max(len(str(c.value or "")) for c in col)+2,12),42)
     out=io.BytesIO();wb.save(out);out.seek(0)
     return StreamingResponse(out,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",headers={"Content-Disposition":'attachment; filename="LIBRIX_Catalogue.xlsx"'})
+@app.get("/api/chatbot/notifications")
+def chatbot_notifications(db:Session=Depends(get_db),user:User=Depends(require_roles("student"))):
+    rows=db.query(Notification).filter(Notification.recipient_id==user.id).order_by(Notification.created_at.desc()).limit(50).all()
+    return {"notifications":[{"id":n.id,"title":n.title,"message":n.message,"created_at":n.created_at.isoformat() if n.created_at else None,"is_read":n.read_at is not None} for n in rows]}
+
+@app.post("/api/chatbot/notifications/{notification_id}/read")
+def chatbot_mark_notification_read(notification_id:int,db:Session=Depends(get_db),user:User=Depends(require_roles("student"))):
+    item=db.query(Notification).filter_by(id=notification_id,recipient_id=user.id).first()
+    if not item: raise HTTPException(404,"Notification not found")
+    if item.read_at is None:
+        item.read_at=datetime.now()
+        db.commit()
+    return {"success":True,"message":"Notification marked as read."}
+
+@app.post("/api/chatbot")
+async def chatbot_endpoint(request: Request, message: str = Form(...), history: str = Form(""), user: User = Depends(require_roles("student"))):
+    """Process chatbot message and return response. Only students can access it."""
+    response = process_chatbot_message(message, user.id, history)
+    return response
+
+
+@app.get("/api/chatbot/history")
+def chatbot_history(user: User = Depends(require_roles("student"))):
+    """Get chatbot conversation history (placeholder for future implementation)"""
+    return {"messages": []}
+
+
 @app.get("/health")
 def health():return {"status":"ok","app":"LIBRIX AI","phase":5,"inventory_model":"isbn_quantity"}
