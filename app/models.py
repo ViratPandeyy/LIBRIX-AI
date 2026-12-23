@@ -24,6 +24,7 @@ class Book(Base):
     language = Column(String(60), nullable=True, default="English")
     description = Column(Text, nullable=True)
     cover_url = Column(Text, nullable=True)
+    spine_image_url = Column(Text, nullable=True)
     total_quantity = Column(Integer, nullable=False, default=0)
     available_quantity = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
