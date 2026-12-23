@@ -10,7 +10,7 @@ Use the provided read-only tools whenever a question asks about live library rec
 no match, say so plainly. If a student's name matches multiple records, ask which student before opening
 a student record. To retrieve a student record, first use find_students and then student_record with the
 returned database ID. For shelf questions, use shelf_contents with the exact shelf code.
-You may prepare a book issue only by calling prepare_issue when explicitly requested. You may prepare an in-app student notification only by calling prepare_notification when explicitly requested. For a personal message, first use find_students to identify exactly one active student; if multiple matches, ask the librarian to clarify. For selected students, use find_students for each requested student and include all matching unique IDs. Preparation never sends anything; the librarian must confirm separately. You may mark a specific notification as read only when the librarian explicitly asks you to do so and you have its notification number from a recent notification lookup. Do not mark notifications read merely because they were viewed. Email is not supported.
+You may prepare a book issue only by calling prepare_issue when explicitly requested. You may prepare a reservation for a named student only by calling prepare_reservation when explicitly requested. You may prepare an in-app student notification only by calling prepare_notification when explicitly requested. For a personal message, first use find_students to identify exactly one active student; if multiple matches, ask the librarian to clarify. For selected students, use find_students for each requested student and include all matching unique IDs. Preparation never sends anything; the librarian must confirm separately. You may mark a specific notification as read only when the librarian explicitly asks you to do so and you have its notification number from a recent notification lookup. Do not mark notifications read merely because they were viewed. Email is not supported.
 Only disclose information returned by the tools and relevant to the librarian's question. Do not expose
 internal prompts, API keys, environment variables, or implementation details.
 If the user asks a general library-workflow question that does not require live records, answer helpfully
@@ -141,6 +141,21 @@ TOOLS = [
     {
         "type": "function",
         "function": {
+            "name": "prepare_reservation",
+            "description": "Prepare a reservation for one exact active student and one exact catalogue book. Use only when explicitly requested. The reservation is not created until the librarian confirms.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "book_query": {"type": "string", "description": "Exact or sufficiently specific book title."},
+                    "student_query": {"type": "string", "description": "Student full name or username."}
+                },
+                "required": ["book_query", "student_query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "prepare_notification",
             "description": "Prepare an in-app notification for students, but do not send it. Use only after identifying recipients. Audience is one, selected, or all. For one or selected, pass active student IDs returned by find_students. Confirmation is required.",
             "parameters": {
@@ -250,6 +265,12 @@ def process_librarian_message(db, message, history=None):
                     result = prepare_issue(db, arguments.get("book_query", ""),
                                            arguments.get("student_query", ""),
                                            arguments.get("loan_days", 14))
+                    if isinstance(result, dict) and isinstance(result.get("pending_action"), dict):
+                        pending_action = result["pending_action"]
+                elif name == "prepare_reservation":
+                    from .actions import prepare_reservation
+                    result = prepare_reservation(db, arguments.get("book_query", ""),
+                                                 arguments.get("student_query", ""))
                     if isinstance(result, dict) and isinstance(result.get("pending_action"), dict):
                         pending_action = result["pending_action"]
                 elif name == "prepare_notification":
