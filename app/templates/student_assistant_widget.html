@@ -1,0 +1,104 @@
+{% if user.role == 'student' and request.url.path == '/student' %}
+<div class="student-assistant-widget" id="studentAssistantWidget">
+  <button class="student-assistant-launcher" id="studentAssistantLauncher" type="button" aria-label="Open LIBRIX Assistant" aria-expanded="false">
+    <span aria-hidden="true">✦</span><span class="student-assistant-launcher-label">Ask LIBRIX</span>
+  </button>
+  <section class="student-assistant-panel" id="studentAssistantPanel" aria-label="LIBRIX Assistant" hidden>
+    <header class="student-assistant-head">
+      <div><strong>✦ LIBRIX Assistant</strong><small>Your library helper</small></div>
+      <div class="student-assistant-head-actions">
+        <button type="button" id="studentAssistantClear" title="Clear chat" aria-label="Clear chat">⌫</button>
+        <button type="button" id="studentAssistantClose" title="Close" aria-label="Close assistant">×</button>
+      </div>
+    </header>
+    <div class="student-assistant-messages" id="studentAssistantMessages" role="log" aria-live="polite">
+      <div class="student-assistant-msg bot"><div class="student-assistant-bubble">Hello! I'm <b>LIBRIX Assistant</b>. Ask me to find books, explore genres, check availability, reserve books, or view your notifications.</div></div>
+    </div>
+    <div class="student-assistant-quick">
+      <button type="button" data-student-prompt="Recommend me a book">Recommend</button>
+      <button type="button" data-student-prompt="Show my notifications">Notifications</button>
+      <button type="button" data-student-prompt="Show my loans">My loans</button>
+    </div>
+    <form class="student-assistant-form" id="studentAssistantForm">
+      <input id="studentAssistantInput" type="text" placeholder="Ask about books or your library..." autocomplete="off" required>
+      <button type="submit" aria-label="Send message">➤</button>
+    </form>
+  </section>
+</div>
+<style>
+.student-assistant-widget{position:fixed;right:26px;bottom:24px;z-index:1200;font-family:var(--font-body)}
+.student-assistant-launcher{display:flex;align-items:center;gap:10px;border:0;border-radius:999px;padding:13px 19px;background:var(--primary);color:#fff;box-shadow:0 8px 28px rgba(15,35,70,.24);font:650 14px var(--font-body);cursor:pointer}
+.student-assistant-launcher>span:first-child{font-size:20px}
+.student-assistant-panel{position:absolute;right:0;bottom:64px;width:min(410px,calc(100vw - 32px));height:min(590px,calc(100vh - 115px));min-height:380px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 60px rgba(15,35,70,.24);overflow:hidden;display:flex;flex-direction:column}
+.student-assistant-panel[hidden]{display:none}
+.student-assistant-head{display:flex;justify-content:space-between;align-items:center;padding:15px 17px;background:var(--surface);border-bottom:1px solid var(--line);color:var(--ink)}
+.student-assistant-head strong{display:block;font-size:14px}.student-assistant-head small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.student-assistant-head-actions{display:flex;gap:6px}.student-assistant-head-actions button{width:31px;height:31px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:18px;cursor:pointer}
+.student-assistant-messages{flex:1;overflow:auto;padding:15px;display:flex;flex-direction:column;gap:11px;background:var(--bg)}
+.student-assistant-msg{display:flex;max-width:94%}.student-assistant-msg.user{align-self:flex-end;justify-content:flex-end}
+.student-assistant-bubble{padding:10px 13px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.student-assistant-msg.user .student-assistant-bubble{background:var(--primary);color:#fff;border-color:var(--primary)}
+.student-assistant-bubble p{margin:0 0 7px}.student-assistant-bubble p:last-child{margin-bottom:0}.student-assistant-bubble ul{margin:5px 0;padding-left:20px}
+.student-assistant-results{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.student-assistant-book{display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--surface);color:var(--ink)}
+.student-assistant-book img{width:42px;height:58px;object-fit:cover;border-radius:5px}.student-assistant-book-info{min-width:0;flex:1}.student-assistant-book-info b{display:block;font-size:12px}.student-assistant-book-info small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.student-assistant-book button,.student-assistant-notice button{border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--bg);color:var(--ink);font-size:11px;cursor:pointer}.student-assistant-book button:disabled,.student-assistant-notice button:disabled{opacity:.5}
+.student-assistant-notice{border:1px solid var(--line);border-radius:9px;padding:9px;background:var(--surface);color:var(--ink);font-size:12px}.student-assistant-notice small{display:block;color:var(--muted);margin:4px 0}
+.student-assistant-quick{display:flex;gap:6px;overflow:auto;padding:9px 12px;border-top:1px solid var(--line)}
+.student-assistant-quick button{white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:6px 10px;background:var(--bg);color:var(--ink);font-size:11px;cursor:pointer}
+.student-assistant-form{display:flex;gap:8px;padding:11px;border-top:1px solid var(--line);background:var(--surface)}
+.student-assistant-form input{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--bg);color:var(--ink);font:13px var(--font-body)}
+.student-assistant-form button{width:42px;border:0;border-radius:10px;background:var(--primary);color:white;font-size:17px;cursor:pointer}
+.student-assistant-form button:disabled{opacity:.5}
+@media(max-width:520px){.student-assistant-widget{right:12px;bottom:14px}.student-assistant-panel{right:-2px;width:calc(100vw - 24px);height:min(72vh,620px)}.student-assistant-launcher{padding:11px 15px}}
+</style>
+<script>
+(function(){
+ const panel=document.getElementById('studentAssistantPanel'),launcher=document.getElementById('studentAssistantLauncher');
+ if(!panel||!launcher)return;
+ const messages=document.getElementById('studentAssistantMessages'),form=document.getElementById('studentAssistantForm'),input=document.getElementById('studentAssistantInput'),send=form.querySelector('button'),history=[];
+ const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const markdown=s=>escapeHtml(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\n/g,'<br>');
+ function open(){panel.hidden=false;launcher.setAttribute('aria-expanded','true');input.focus()}
+ function close(){panel.hidden=true;launcher.setAttribute('aria-expanded','false')}
+ launcher.addEventListener('click',()=>panel.hidden?open():close());
+ document.getElementById('studentAssistantClose').addEventListener('click',close);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)close()});
+ function add(text,kind){const row=document.createElement('div');row.className='student-assistant-msg '+kind;const bubble=document.createElement('div');bubble.className='student-assistant-bubble';if(kind==='user')bubble.textContent=text;else bubble.innerHTML=text;row.appendChild(bubble);messages.appendChild(row);messages.scrollTop=messages.scrollHeight;return bubble}
+ function render(data){
+   let html=markdown(data.content||'');
+   if(data.type==='search_results'||data.type==='recommendations'){
+     html+='<div class="student-assistant-results">';
+     (data.books||[]).forEach(b=>{html+='<div class="student-assistant-book">'+(b.cover_url?'<img src="'+escapeHtml(b.cover_url)+'" alt="">':'')+'<div class="student-assistant-book-info"><b>'+escapeHtml(b.title)+'</b><small>'+escapeHtml(b.author)+' · '+escapeHtml(b.category||'General')+' · '+Number(b.available_quantity??b.available??0)+' available</small></div><button type="button" data-book-action="details" data-id="'+Number(b.id)+'">Details</button><button type="button" data-book-action="reserve" data-id="'+Number(b.id)+'" '+(Number(b.available_quantity??b.available??0)<=0?'disabled':'')+'>Reserve</button></div>'});
+     html+='</div>';
+   } else if(data.type==='notifications'){
+     html+='<div class="student-assistant-results">';
+     (data.notifications||[]).forEach(n=>{html+='<div class="student-assistant-notice"><b>'+escapeHtml(n.title)+'</b><div>'+escapeHtml(n.message)+'</div><small>'+escapeHtml(n.created_at)+' · '+(n.is_read?'Read':'Unread')+'</small><button type="button" data-notification-read="'+Number(n.id)+'" '+(n.is_read?'disabled':'')+'>'+(n.is_read?'Already read':'Mark as read')+'</button></div>'});
+     html+='</div>';
+   }
+   return html;
+ }
+ async function ask(q){
+   q=String(q||'').trim();if(!q||send.disabled)return;
+   add(escapeHtml(q),'user');input.value='';send.disabled=true;
+   const typing=add('LIBRIX Assistant is thinking…','bot');
+   try{
+     const res=await fetch('/api/chatbot',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({message:q,history:JSON.stringify(history.slice(-8))})});
+     const raw=await res.text();let data;try{data=JSON.parse(raw)}catch(_){throw new Error('The assistant returned an invalid response (HTTP '+res.status+').')}
+     if(!res.ok)throw new Error(data.detail||'Request failed.');
+     typing.innerHTML=render(data);history.push({sender:'user',content:q},{sender:'bot',content:data});if(history.length>16)history.splice(0,history.length-16);
+   }catch(err){typing.textContent=err.message||'Could not connect to LIBRIX Assistant.'}
+   finally{send.disabled=false;input.focus();messages.scrollTop=messages.scrollHeight}
+ }
+ form.addEventListener('submit',e=>{e.preventDefault();ask(input.value)});
+ document.querySelectorAll('[data-student-prompt]').forEach(b=>b.addEventListener('click',()=>ask(b.dataset.studentPrompt)));
+ messages.addEventListener('click',async e=>{
+   const read=e.target.closest('[data-notification-read]');
+   if(read){read.disabled=true;try{const r=await fetch('/api/chatbot/notifications/'+read.dataset.notificationRead+'/read',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.detail||'Could not update notification');read.textContent='Already read';add(markdown(d.message),'bot')}catch(err){read.disabled=false;add(escapeHtml(err.message),'bot')}return}
+   const action=e.target.closest('[data-book-action]');if(!action)return;
+   const prompt=action.dataset.bookAction==='reserve'?'Reserve book ID '+action.dataset.id:'Tell me about book ID '+action.dataset.id;ask(prompt);
+ });
+ document.getElementById('studentAssistantClear').addEventListener('click',()=>{if(!confirm('Clear this chat?'))return;history.length=0;messages.innerHTML='<div class="student-assistant-msg bot"><div class="student-assistant-bubble">Hello! I\'m <b>LIBRIX Assistant</b>. Ask me to find books, explore genres, check availability, reserve books, or view your notifications.</div></div>'});
+})();
+</script>
+{% endif %}
