@@ -290,7 +290,7 @@ def librarian_assistant_confirm(request: Request, db: Session = Depends(get_db),
 @app.post("/api/librarian-assistant/cancel")
 def librarian_assistant_cancel(request: Request, user: User = Depends(require_roles("librarian", "admin"))):
     request.session.pop("librarian_pending_action", None)
-    return {"ok": True, "message": "Pending issue cancelled. No library record was changed."}
+    return {"ok": True, "message": "Pending action cancelled. No library record was changed."}
 
 
 @app.get("/librarian/assistant", response_class=HTMLResponse)
