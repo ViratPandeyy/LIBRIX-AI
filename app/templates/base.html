@@ -254,17 +254,19 @@
        history.push({role:'user',content:q},{role:'assistant',content:reply});
        if(history.length>12)history.splice(0,history.length-12);
        post(reply,'assistant');
-       if(payload.pending_action && ['issue_book','send_notification','create_reservation'].includes(payload.pending_action.action)){
-         const a=payload.pending_action;const isNotification=a.action==='send_notification';const isReservation=a.action==='create_reservation';
+       if(payload.pending_action && ['issue_book','send_notification','create_reservation','apply_shelf_audit'].includes(payload.pending_action.action)){
+         const a=payload.pending_action;const isNotification=a.action==='send_notification';const isReservation=a.action==='create_reservation';const isShelfAudit=a.action==='apply_shelf_audit';
          const card=document.createElement('div');card.className='la-message assistant';
          const bubble=document.createElement('div');bubble.className='la-bubble';
-         bubble.textContent=isNotification
-           ? 'Please confirm this in-app notification: "'+a.title+'" to '+(a.audience==='all'?'all active students':(a.student_names||[]).join(', '))+'. Message: '+a.message
-           : isReservation
-             ? 'Please confirm this reservation: '+a.book_title+' → '+a.student_name+'. This will create a pending reservation.'
-             : 'Please confirm this issue: '+a.book_title+' → '+a.student_name+'. Loan: '+a.loan_days+' days. Due date: '+new Date(a.due_at).toLocaleDateString();
+         bubble.textContent=isShelfAudit
+           ? 'Please confirm applying the reviewed scan counts to shelf '+a.shelf_code+'. Scanned: '+a.summary.scanned_units+' unit(s); previously expected: '+a.summary.expected_units+'; items needing review: '+a.summary.issue_count+'. This updates shelf assignments only, not total book inventory.'
+           : isNotification
+             ? 'Please confirm this in-app notification: "'+a.title+'" to '+(a.audience==='all'?'all active students':(a.student_names||[]).join(', '))+'. Message: '+a.message
+             : isReservation
+               ? 'Please confirm this reservation: '+a.book_title+' → '+a.student_name+'. This will create a pending reservation.'
+               : 'Please confirm this issue: '+a.book_title+' → '+a.student_name+'. Loan: '+a.loan_days+' days. Due date: '+new Date(a.due_at).toLocaleDateString();
          const actions=document.createElement('div');actions.className='la-prompts';
-         const confirm=document.createElement('button');confirm.type='button';confirm.textContent=isNotification?'Confirm and send':(isReservation?'Confirm reservation':'Confirm issue');
+         const confirm=document.createElement('button');confirm.type='button';confirm.textContent=isShelfAudit?'Confirm shelf updates':(isNotification?'Confirm and send':(isReservation?'Confirm reservation':'Confirm issue'));
          const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';
          confirm.addEventListener('click',async()=>{
            confirm.disabled=true;cancel.disabled=true;
