@@ -263,6 +263,10 @@ def librarian_assistant_confirm(request: Request, db: Session = Depends(get_db),
     if not pending:
         raise HTTPException(status_code=400, detail="This confirmation has expired. Please prepare the action again.")
     try:
+        if pending.get("action") == "apply_shelf_audit":
+            from .librarian_assistant.actions import confirm_shelf_audit_apply
+            result = confirm_shelf_audit_apply(db, pending)
+            return {"ok": True, "message": f"Applied the confirmed audit for shelf {result['shelf']}. Updated {result['updated']} shelf record(s). Total book inventory was not changed."}
         if pending.get("action") == "send_notification":
             from .librarian_assistant.actions import confirm_notification
             result = confirm_notification(db, pending, user)
