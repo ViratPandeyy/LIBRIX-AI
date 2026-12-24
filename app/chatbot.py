@@ -387,7 +387,7 @@ def _is_full_catalogue_request(message: str) -> bool:
     """Recognise requests to browse the whole library catalogue."""
     text = re.sub(r"\s+", " ", (message or "").strip().lower())
     patterns = (
-        r"^(?:what|which) books (?:do you have|are available|are in (?:the )?(?:library|catalogue|collection))\\??$",
+        r"^(?:what|which) books (?:do you have|are available|are in (?:the )?(?:library|catalogue|collection))\??$",
         r"^(?:(?:can|could) you )?(?:tell|show|give|list) me (?:all )?(?:the )?(?:books|book catalogue|catalogue|collection)(?: you have| in the library)?(?: and everything)?[.!?]*$",
         r"^(?:show|list|display|browse) (?:me )?(?:all )?(?:the )?(?:books|catalogue|library catalogue|collection)[.!?]*$",
         r"^(?:all books|book catalogue|library catalogue|catalogue|our books|books in the library)[.!?]*$",
