@@ -246,6 +246,10 @@ def run_read_tool(db, tool_name: str, arguments: dict):
         return search_books(db, args.get("query", ""), _limit(args.get("limit", 10), 10))
     if tool_name == "shelf_contents":
         return shelf_contents(db, args.get("shelf_code", ""))
+    if tool_name == "list_shelves":
+        return list_shelves(db)
+    if tool_name == "compare_shelf_audit":
+        return compare_shelf_audit(db, args.get("shelf_code", ""), args.get("isbns", []))
     if tool_name == "find_students":
         return find_students(db, args.get("name", ""), _limit(args.get("limit", 10), 10))
     if tool_name == "student_record":
@@ -265,3 +269,87 @@ def run_read_tool(db, tool_name: str, arguments: dict):
     if tool_name == "mark_notification_read":
         return mark_notification_read(db, args.get("notification_id"))
     return {"error": "Unknown or unavailable tool."}
+
+
+
+def list_shelves(db):
+    """List shelf codes and their assigned available quantities."""
+    shelves = db.query(Shelf).order_by(Shelf.code.asc()).all()
+    result = []
+    for shelf in shelves:
+        rows = db.query(BookLocation).filter(
+            BookLocation.shelf_id == shelf.id, BookLocation.quantity > 0
+        ).all()
+        result.append({
+            "code": shelf.code,
+            "area": shelf.area,
+            "description": shelf.description,
+            "book_titles": len(rows),
+            "total_units": sum(row.quantity for row in rows),
+        })
+    return {"count": len(result), "shelves": result}
+
+
+def compare_shelf_audit(db, shelf_code: str, isbns):
+    """Read-only comparison using the same quantity rules as the web audit."""
+    code = (shelf_code or "").strip()
+    if not code:
+        return {"error": "Provide a shelf code, for example A-01."}
+    if not isinstance(isbns, list) or len(isbns) > 5000:
+        return {"error": "Provide a scan list containing no more than 5,000 ISBN entries."}
+    shelf = db.query(Shelf).filter(Shelf.code.ilike(code)).first()
+    if not shelf:
+        return {"error": f'No shelf named "{code}" was found. Use list_shelves to see registered shelves.'}
+    scanned, unknown = {}, {}
+    for raw in isbns:
+        value = str(raw or "").strip()
+        if not value:
+            continue
+        digits = "".join(ch for ch in value if ch.isdigit())
+        normalized = digits or value
+        book = db.query(Book).filter(Book.isbn == value).first()
+        if not book and digits:
+            book = db.query(Book).filter(Book.isbn == digits).first()
+        if book:
+            scanned[book.id] = scanned.get(book.id, 0) + 1
+        else:
+            unknown[normalized] = unknown.get(normalized, 0) + 1
+    expected_rows = db.query(BookLocation.book_id, func.sum(BookLocation.quantity)).filter(
+        BookLocation.shelf_id == shelf.id, BookLocation.quantity > 0
+    ).group_by(BookLocation.book_id).all()
+    expected = {book_id: int(qty) for book_id, qty in expected_rows}
+    results = []
+    for book_id in sorted(set(expected) | set(scanned)):
+        book = db.get(Book, book_id)
+        if not book:
+            continue
+        exp, got = expected.get(book_id, 0), scanned.get(book_id, 0)
+        elsewhere = db.query(Shelf.code, func.sum(BookLocation.quantity)).join(
+            BookLocation, Shelf.id == BookLocation.shelf_id
+        ).filter(BookLocation.book_id == book_id, Shelf.id != shelf.id,
+                 BookLocation.quantity > 0).group_by(Shelf.code).all()
+        other = [f"{shelf_code} ({qty})" for shelf_code, qty in elsewhere]
+        if exp == got:
+            status, detail = "Matched", "Scanned quantity matches the shelf record."
+        elif exp == 0 and got > 0:
+            status = "Possibly misplaced" if other else "Unassigned location"
+            detail = ("Expected at " + ", ".join(other)) if other else "No expected shelf location is assigned."
+        elif got < exp:
+            status, detail = "Short on shelf", f"{exp-got} expected copy/copies were not scanned."
+        else:
+            status = "Extra scanned"
+            detail = f"{got-exp} more copy/copies scanned than expected." + (
+                " Other assigned locations: " + ", ".join(other) if other else "")
+        results.append({"title": book.title, "isbn": book.isbn or "", "expected": exp,
+                        "scanned": got, "status": status, "detail": detail})
+    unknown_rows = [{"isbn": isbn, "count": count} for isbn, count in sorted(unknown.items())]
+    return {
+        "shelf": shelf.code,
+        "expected_units": sum(expected.values()),
+        "scanned_units": sum(scanned.values()) + sum(unknown.values()),
+        "matched_titles": sum(item["status"] == "Matched" for item in results),
+        "issue_count": sum(item["status"] != "Matched" for item in results) + len(unknown_rows),
+        "results": results,
+        "unknown": unknown_rows,
+        "note": "Read-only audit. No shelf quantities or inventory records were changed."
+    }
