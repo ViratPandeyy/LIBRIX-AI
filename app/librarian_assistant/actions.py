@@ -2,7 +2,7 @@
 import re
 from datetime import datetime, timedelta, timezone
 from sqlalchemy import or_
-from ..models import Book, BookLocation, User, Loan, Notification, Reservation
+from ..models import Book, BookLocation, User, Loan, Notification, Reservation, Shelf
 
 
 def prepare_issue(db, book_query: str, student_query: str, loan_days: int = 14):
@@ -233,7 +233,7 @@ def prepare_shelf_audit_apply(db, shelf_code: str, isbns):
     if not isinstance(isbns, list) or not isbns or len(isbns) > 5000:
         return {"error": "Provide the reviewed ISBN scan list (up to 5,000 entries)."}
     code = (shelf_code or "").strip()
-    shelf = db.query(__import__("app.models", fromlist=["Shelf"]).Shelf).filter_by(code=code).first()
+    shelf = db.query(Shelf).filter_by(code=code).first()
     if not shelf:
         return {"error": f'No shelf named "{code}" was found.'}
     audit = compare_shelf_audit(db, code, isbns)
