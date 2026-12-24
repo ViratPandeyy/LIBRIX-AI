@@ -383,6 +383,37 @@ def _explicit_catalogue_query(message: str) -> Optional[str]:
                 return query
     return None
 
+def _is_full_catalogue_request(message: str) -> bool:
+    """Recognise requests to browse the whole library catalogue."""
+    text = re.sub(r"\\s+", " ", (message or "").strip().lower())
+    patterns = (
+        r"^(?:what|which) books (?:do you have|are available|are in (?:the )?(?:library|catalogue|collection))\\??$",
+        r"^(?:tell|show|give|list) me (?:all )?(?:the )?(?:books|book catalogue|catalogue|collection)(?: you have| in the library)?[.!?]*$",
+        r"^(?:show|list|display|browse) (?:me )?(?:all )?(?:the )?(?:books|catalogue|library catalogue|collection)[.!?]*$",
+        r"^(?:all books|book catalogue|library catalogue|catalogue|our books|books in the library)[.!?]*$",
+        r"^(?:what books are there|what do you have in the library)[.!?]*$",
+    )
+    return any(re.match(pattern, text, flags=re.IGNORECASE) for pattern in patterns)
+
+
+def _full_catalogue_response(chatbot) -> dict:
+    """Return a bounded, live catalogue listing from the database."""
+    total = chatbot.db.query(func.count(Book.id)).scalar() or 0
+    if not total:
+        return {"type": "text", "content": "The library catalogue is currently empty. Please check back after the librarian adds books."}
+    books = chatbot.db.query(Book).order_by(Book.title.asc()).limit(50).all()
+    shown = len(books)
+    intro = f"Here is the LIBRIX book catalogue — {total} book title(s) recorded. Showing {shown}."
+    if total > shown:
+        intro += " This is the first 50 titles; search by title, author, or category to narrow the catalogue."
+    intro += " Each card shows the author, category, and live copy availability. Select Details for ISBN, publisher, year, language, and description."
+    return {
+        "type": "search_results",
+        "content": intro,
+        "books": [_chatbot_book_card(book) for book in books]
+    }
+
+
 def _catalogue_search_response(chatbot, query: str) -> dict:
     """Return catalogue search results using database records only."""
     books = chatbot.search_books(query)
@@ -457,6 +488,10 @@ def process_chatbot_message(message: str, student_id: int, history=None) -> dict
                 history = json.loads(history[:12000]) if history else []
             except ValueError:
                 history = []
+        # Whole-catalogue requests must return live database rows, not an AI-generated list.
+        if _is_full_catalogue_request(message):
+            return _full_catalogue_response(chatbot)
+
         # Prioritise explicit catalogue requests before model intent classification.
         explicit_query = _explicit_catalogue_query(message)
         if explicit_query:
