@@ -224,3 +224,89 @@ def confirm_reservation(db, action, librarian):
         db.rollback()
         raise
     return {"book": book.title, "student": student.full_name, "reservation_id": reservation.id}
+
+
+
+def prepare_shelf_audit_apply(db, shelf_code: str, isbns):
+    """Stage a reviewed shelf audit; no inventory changes occur until confirmation."""
+    from .database_tools import compare_shelf_audit
+    if not isinstance(isbns, list) or not isbns or len(isbns) > 5000:
+        return {"error": "Provide the reviewed ISBN scan list (up to 5,000 entries)."}
+    code = (shelf_code or "").strip()
+    shelf = db.query(__import__("app.models", fromlist=["Shelf"]).Shelf).filter_by(code=code).first()
+    if not shelf:
+        return {"error": f'No shelf named "{code}" was found.'}
+    audit = compare_shelf_audit(db, code, isbns)
+    if "error" in audit:
+        return audit
+    if not any(item["isbn"] for item in audit.get("results", [])):
+        return {"error": "No scanned ISBNs matched catalogue records. Nothing can be applied."}
+    return {"pending_action": {
+        "action": "apply_shelf_audit",
+        "shelf_id": shelf.id,
+        "shelf_code": shelf.code,
+        "isbns": [str(value).strip() for value in isbns if str(value or "").strip()],
+        "summary": {
+            "scanned_units": audit["scanned_units"],
+            "expected_units": audit["expected_units"],
+            "issue_count": audit["issue_count"]
+        }
+    }}
+
+
+def confirm_shelf_audit_apply(db, action):
+    """Apply a confirmed audit count while preserving total and available book inventory."""
+    from .database_tools import compare_shelf_audit
+    from ..models import Shelf
+    from sqlalchemy import func
+    if not isinstance(action, dict) or action.get("action") != "apply_shelf_audit":
+        raise ValueError("No valid shelf audit is awaiting confirmation.")
+    shelf = db.query(Shelf).filter_by(id=action.get("shelf_id")).with_for_update().first()
+    if not shelf or shelf.code != action.get("shelf_code"):
+        raise ValueError("The selected shelf no longer exists. Prepare the audit again.")
+    isbns = action.get("isbns")
+    if not isinstance(isbns, list) or not isbns or len(isbns) > 5000:
+        raise ValueError("The saved audit scan list is invalid.")
+    audit = compare_shelf_audit(db, shelf.code, isbns)
+    scanned = {}
+    for value in isbns:
+        raw = str(value or "").strip()
+        if not raw:
+            continue
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        book = db.query(Book).filter(Book.isbn == raw).first()
+        if not book and digits:
+            book = db.query(Book).filter(Book.isbn == digits).first()
+        if book:
+            scanned[book.id] = scanned.get(book.id, 0) + 1
+    if not scanned:
+        raise ValueError("No scanned ISBNs match catalogue records. No shelf changes were made.")
+    existing = db.query(BookLocation).filter_by(shelf_id=shelf.id).with_for_update().all()
+    old = {loc.book_id: loc for loc in existing}
+    affected = set(old) | set(scanned)
+    for book_id in affected:
+        book = db.query(Book).filter_by(id=book_id).with_for_update().first()
+        if not book:
+            continue
+        other_total = db.query(func.coalesce(func.sum(BookLocation.quantity), 0)).filter(
+            BookLocation.book_id == book_id, BookLocation.shelf_id != shelf.id
+        ).scalar() or 0
+        if other_total + scanned.get(book_id, 0) > book.available_quantity:
+            raise ValueError("Approved shelf count would exceed available inventory for " + book.title)
+    for book_id in affected:
+        quantity = scanned.get(book_id, 0)
+        location = old.get(book_id)
+        if quantity > 0:
+            if location:
+                location.quantity = quantity
+            else:
+                db.add(BookLocation(book_id=book_id, shelf_id=shelf.id, quantity=quantity))
+        elif location:
+            db.delete(location)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return {"shelf": shelf.code, "updated": len(affected),
+            "message": "Approved shelf quantities were saved. Total book inventory was not changed."}
