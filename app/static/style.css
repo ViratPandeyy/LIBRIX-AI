@@ -692,3 +692,19 @@ html[data-theme="dark"] .login-page{background:radial-gradient(circle at 20% 15%
 html[data-theme="dark"] .login-card h1,html[data-theme="dark"] .login-logo{color:#F8F3E8!important}
 html[data-theme="dark"] .count-pill{background:#30435F!important;color:#D7DFEA!important}
 
+/* Brand identity lock: retain the original LIBRIX blue logo in both themes. */
+html[data-theme="light"] .brand-mark,
+html[data-theme="dark"] .brand-mark{
+ background:#2563EB!important;
+ color:#E8F4FF!important;
+ box-shadow:0 4px 10px rgba(11,30,61,.18)!important;
+}
+html[data-theme="light"] .brand-mark svg,
+html[data-theme="dark"] .brand-mark svg{color:#E8F4FF!important}
+html[data-theme="light"] .brand-word,
+html[data-theme="dark"] .brand-word{color:#E8F4FF!important}
+html[data-theme="light"] .login-logo{color:#0B1E3D!important}
+html[data-theme="dark"] .login-logo{color:#F8F3E8!important}
+html[data-theme="light"] .login-logo img,
+html[data-theme="dark"] .login-logo img{box-shadow:0 7px 18px rgba(37,99,235,.20)!important}
+
