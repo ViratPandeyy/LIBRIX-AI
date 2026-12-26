@@ -636,3 +636,49 @@ html[data-theme="dark"] .la-message.user .la-bubble{background:#21445c;border-co
 html[data-theme="dark"] .la-prompts button,html[data-theme="dark"] .la-clear-chat{background:#1c3448;color:#b8d9ea;border-color:#385368}
 html[data-theme="dark"] .la-form{background:#14283d}
 html[data-theme="dark"] .la-form input{background:#1c3448;color:#eef6fb;border-color:#385368}
+
+
+/* CMS x LIBRIX — Royal Academic identity */
+:root{
+ --ink:#F8F3E8;
+ --muted:#C6C0B2;
+ --line:#34435D;
+ --bg:#101D38;
+ --primary:#D5AD58;
+ --navy:#101D38;
+ --accent:#D5AD58;
+ --accent-soft:#273752;
+ --surface:#192B49;
+ --surface-raised:#203553;
+ --sky:#F0E4C9;
+ --sky-soft:#273752;
+ --shadow:0 10px 30px rgba(0,0,0,.22);
+ color-scheme:dark;
+}
+html,body,body .app-shell{background:#101D38!important;color:#F8F3E8!important}
+.sidebar{background:#183B68!important;border-color:#344B6C!important;color:#F8F3E8!important}
+.brand-mark,.login-mark{background:#D5AD58!important;color:#101D38!important}
+.brand-word,.topbar-title,.page-heading h1,.panel h2,.book-link,.quick-action b,.missing-mini b,.shelf-info b{color:#F8F3E8!important}
+.topbar{background:rgba(16,29,56,.97)!important;border-color:#34435D!important}
+.stat-card,.panel,.login-card,.student-book,.book-card,.shelf-card,.student-hero{background:#192B49!important;border-color:#34435D!important;color:#F8F3E8!important}
+.stat-number{color:#F0E4C9!important}
+.btn-primary,.la-form button{background:#D5AD58!important;color:#101D38!important;border-color:#D5AD58!important}
+.btn-primary:hover,.la-form button:hover{background:#E5C77F!important;color:#101D38!important}
+.nav-link{color:#E8E0D0!important}
+.nav-link.active,.nav-link[aria-current="page"]{background:#D5AD58!important;color:#101D38!important}
+.nav-link:hover{background:#29496F!important;color:#F8F3E8!important}
+input,select,textarea,.search-bar{background:#203553!important;color:#F8F3E8!important;border-color:#465A78!important}
+label,.field label{color:#F0E4C9!important}
+.btn-light,.theme-toggle,.notification-toggle{background:#203553!important;color:#F8F3E8!important;border-color:#465A78!important}
+.quick-icon,.empty-icon,.role-icon,.shelf-symbol{background:#304A6B!important;color:#F0E4C9!important}
+.student-note,.audit-safe-note{background:#203553!important;border-color:#465A78!important;color:#F0E4C9!important}
+.login-page{background:radial-gradient(circle at 20% 15%,#29496F,transparent 35%),radial-gradient(circle at 80% 80%,#183B68,transparent 35%),#101D38!important}
+.login-card h1,.login-logo{color:#F8F3E8!important}
+.la-page-intro{background:#203553!important}
+.la-bubble{background:#203553!important;color:#F8F3E8!important;border-color:#465A78!important}
+.la-message.user .la-bubble{background:#304A6B!important;color:#F8F3E8!important;border-color:#526987!important}
+.la-head{background:#183B68!important;color:#F8F3E8!important}
+.la-prompts button{background:#203553!important;color:#F0E4C9!important;border-color:#465A78!important}
+table th{color:#F0E4C9!important}
+html[data-theme="light"]{color-scheme:dark}
+@media(prefers-reduced-motion:reduce){.librix-motion *{animation:none!important;transition:none!important}}
